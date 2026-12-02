@@ -3,8 +3,8 @@
 Two quantization modes share one kernel family:
   * quant_compute_mode=1 (C8A8): Q per-token-head FP8 E4M3, KV per-tensor FP8,
     q_descale/k_descale required.
-  * quant_compute_mode=2 (C4A16): Q BF16 passthrough, KV MXFP4 E2M1/E8M0
-    per-block32 stored as UINT8 PA_COMBINE_C4 400B rows; descales must be empty
+  * quant_compute_mode=2 (C4A16): Q BF16 passthrough, KV MXFP4 E2M1 + BF16 scale(amax/6)
+    per-block32 stored as UINT8 PA_COMBINE_C4 416B rows; descales must be empty
     (scales inline in the COMBINE row).
 KV is shared (no independent v_cache); attn_out is BF16, softmax_lse FP32.
 """
@@ -47,8 +47,8 @@ def infer(arguments, layouts):
             raise ValueError("C4A16 requires BF16 q and UINT8 k_cache")
         if a["q_descale"] is not None or a["k_descale"] is not None:
             raise ValueError("C4A16 descales must be empty (scales inline in COMBINE row)")
-        if k.shape[-1] != 400:
-            raise ValueError("C4A16 COMBINE row width must be 400 bytes")
+        if k.shape[-1] != 416:
+            raise ValueError("C4A16 COMBINE row width must be 416 bytes (BF16-scale)")
     else:
         if lk not in ("PA_BBND", "PA_BNBD", "PA_NZ"):
             raise ValueError("C8A8 requires PA_BBND/PA_BNBD/PA_NZ")

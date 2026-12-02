@@ -1,7 +1,7 @@
 """Independent CPU oracle and deterministic acceptance inputs for quant_flash_mla.
 
-C4A16 (mode=2) golden decodes the PA_COMBINE_C4 400B row (ckv MXFP4 256B +
-krope BF16 128B + e8m0 16B) and runs fp64 attention; C8A8 (mode=1) decodes FP8.
+C4A16 (mode=2) golden decodes the PA_COMBINE_C4 416B row (ckv MXFP4 256B +
+krope BF16 128B + BF16 scale 32B) and runs fp64 attention; C8A8 (mode=1) decodes FP8.
 The oracle is global (whole-row) semantics; sectioned kernel alignment is covered
 by the csrc C4A16 precision suite, not this capability oracle.
 """
@@ -11,7 +11,7 @@ _E2M1 = (0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0,
 
 
 def _decode_combine(torch, k_cache, block_table, seqlens, block_size):
-    """UINT8 (Bn, Bs, 1, 400) -> list of per-batch BF16 K (len, 576)."""
+    """UINT8 (Bn, Bs, 1, 416) -> list of per-batch BF16 K (len, 576). BF16-scale 版。"""
     out = []
     for b, klen in enumerate(seqlens):
         rows = []
@@ -22,10 +22,10 @@ def _decode_combine(torch, k_cache, block_table, seqlens, block_size):
             nib = torch.stack([lo, hi], dim=-1).reshape(-1)
             lut = torch.tensor(_E2M1, dtype=torch.float64)
             ckv = lut[nib]
-            e8 = row[384:400].to(torch.int32)
-            scale = torch.where(e8 == 0xFF, torch.zeros_like(e8, dtype=torch.float64),
-                                torch.pow(2.0, (e8 - 127).double()))
-            ckv = ckv.reshape(16, 32) * scale[:, None]
+            # BF16 scale: [384,416) 32B = 16 BF16(小端)。反量化 = E2M1格点 x BF16 scale,
+            # kernel 侧 Cast FP4->BF16(精确) 后 BF16 乘(RNE 舍入), golden 逐点建模该舍入。
+            scale = row[384:416].to(torch.uint8).view(torch.bfloat16).double()
+            ckv = (ckv.reshape(16, 32) * scale[:, None]).to(torch.bfloat16).double()
             ckv = ckv.reshape(512)
             krope = row[256:384].to(torch.uint8).view(torch.bfloat16).double()
             rows.append(torch.cat([ckv, krope]))
@@ -81,20 +81,23 @@ def golden(torch, q, k_cache, *, block_table, cache_seqlens, quant_compute_mode=
 
 
 def _quant_mxfp4(torch, ckv):
-    """BF16 (B,S,512) -> (fp4 packed uint8 (B,S,256), e8m0 uint8 (B,S,16))."""
+    """BF16 (B,S,512) -> (fp4 packed uint8 (B,S,256), bf16 scale 字节 (B,S,32)). BF16-scale 版。
+
+    scale = bf16(amax/6)（满量程映射, 对齐 kv_compress_epilog mode2）; 全零块 scale=1.0;
+    码字 = E2M1(x/scale) RNE+饱和±6。scale 以 BF16 位模式小端 32B 内联行尾。
+    """
     x = ckv.double().reshape(*ckv.shape[:-1], 16, 32)
     amax = x.abs().amax(dim=-1, keepdim=True)
-    e8 = torch.clamp(torch.ceil(torch.log2(amax.clamp_min(1e-30))) + 127, 0, 254)
-    e8 = torch.where(amax == 0, torch.zeros_like(e8), e8)
-    scale = torch.pow(2.0, e8 - 127)
+    scale = (amax / 6.0).to(torch.bfloat16).double()
+    scale = torch.where(amax == 0, torch.ones_like(scale), scale)  # 全零块 scale=1.0(避免除零)
     xn = x / scale
-    grid = torch.tensor([0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0])
     mag = xn.abs().clamp_max(6.0)
     idx = torch.bucketize(mag, torch.tensor([0.25, 0.75, 1.25, 1.75, 2.5, 3.5, 5.0]))
     sign = (xn < 0).to(torch.int32) << 3
     code = (idx.to(torch.int32) | sign).reshape(*ckv.shape[:-1], 512)
     packed = (code[..., 0::2] | (code[..., 1::2] << 4)).to(torch.uint8)
-    return packed, e8.to(torch.uint8).squeeze(-1)
+    scale_bytes = scale.squeeze(-1).to(torch.bfloat16).view(torch.uint8).reshape(*ckv.shape[:-1], 32)
+    return packed, scale_bytes
 
 
 def make_metadata(torch, klen, mode, heads, aic_num, aiv_num):
@@ -132,13 +135,13 @@ def sample(torch, torch_npu, *, heads=16, qlen=1, klen=129, mode=2, causal=True,
     nblocks = (klen + block_size - 1) // block_size + 1
     table = torch.arange(nblocks - 1, -1, -1, dtype=torch.int32).reshape(batch, nblocks)
     if mode == 2:
-        fp4, e8 = _quant_mxfp4(torch, ckv)
-        cache = torch.zeros(nblocks, block_size, 1, 400, dtype=torch.uint8)
+        fp4, scale_bytes = _quant_mxfp4(torch, ckv)
+        cache = torch.zeros(nblocks, block_size, 1, 416, dtype=torch.uint8)
         for i in range(klen):
             b, off = i // block_size, i % block_size
             cache[table[0, b], off, 0, :256] = fp4[0, i]
             cache[table[0, b], off, 0, 256:384] = krope[0, i].view(torch.uint8)
-            cache[table[0, b], off, 0, 384:400] = e8[0, i]
+            cache[table[0, b], off, 0, 384:416] = scale_bytes[0, i]
         k_cache = cache
         qd = kd = None
     else:
