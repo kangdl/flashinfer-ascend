@@ -24,7 +24,7 @@
 
 using namespace op;
 namespace l0op {
-OP_TYPE_REGISTER(QuantFlashMlaMetadata);
+OP_TYPE_REGISTER(FiQuantFlashMlaMetadata);
 
 const aclTensor* QuantFlashMlaMetadata(const aclTensor* cacheSeqlens, const aclTensor* cuSeqlensQOptional,
                                        const aclTensor* sequsedQOptional, int64_t maxSeqlenQ, int64_t maxSeqlenKv,
@@ -37,10 +37,10 @@ const aclTensor* QuantFlashMlaMetadata(const aclTensor* cacheSeqlens, const aclT
            numHeadsQ, numHeadsKv, headDimQk, headDimV, quantMode, maskMode, layoutQ, socVersion, aicCoreNum, aivCoreNum,
            metadataDimNum, metadataRowSize, metaData);
 
-    static internal::AicpuTaskSpace space("QuantFlashMlaMetadata");
+    static internal::AicpuTaskSpace space("FiQuantFlashMlaMetadata");
 
     auto ret = ADD_TO_LAUNCHER_LIST_AICPU(
-        QuantFlashMlaMetadata,
+        FiQuantFlashMlaMetadata,
         OP_ATTR_NAMES({"max_seqlen_q", "max_seqlen_kv", "num_heads_q", "num_heads_kv", "head_dim_qk", "head_dim_v",
                        "quant_mode", "mask_mode", "layout_q", "soc_version", "aic_core_num", "aiv_core_num",
                        "metadata_dim_num", "metadata_row_size"}),

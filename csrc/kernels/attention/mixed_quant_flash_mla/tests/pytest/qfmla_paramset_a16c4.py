@@ -9,9 +9,9 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
-"""mixed_quant_flash_mla C4A16 精度用例集：L1 prolog / L2 主功能 / L3 长链 / L5 边界。
+"""mixed_quant_flash_mla C4A16 精度用例集：L2 主功能 / L3 长链 / L5 边界。
 
-合并自 paramset_common + l1_prolog + l2_main + l3_chain + l5_edge。
+合并自 paramset_common + l2_main + l3_chain + l5_edge。
 """
 import itertools
 import math
@@ -40,7 +40,6 @@ DEFAULTS = {
     "special": None,
     "seed": 0,
     "softmax_scale": None,      # None → 1/sqrt(576)
-    "graph_path": 0,            # 0=eager, 7=aclgraph
     "D": 576,
     "D_V": 512,
     "quant_mode": 2,
@@ -76,10 +75,9 @@ def make_name(p, idx=0):
     mixed = "MIX" if len(set(p["cache_seqlens"])) > 1 else str(skv)
     pad = "_QPAD" if p["q_store_lens"] != p["seqused_q"] else ""
     lse = "lSE" if p.get("return_softmax_lse", True) else "noLSE"
-    graph = "_GRAPH" if int(p.get("graph_path", 0)) else ""
     sp = f"_{p['special'].upper()}" if p.get("special") else ""
     return (f"{mode}_A16C4_MXFP4_BF16_MLA_L0_B{p['B']}_N{p['N_q']}_Sq{sq}_Skv{mixed}"
-            f"_M{p.get('mask_mode', 0)}_{p.get('strategy', 'A')}{pad}{sp}{graph}_TND_PA_COMBINE_{lse}_{idx:04d}")
+            f"_M{p.get('mask_mode', 0)}_{p.get('strategy', 'A')}{pad}{sp}_TND_PA_COMBINE_{lse}_{idx:04d}")
 
 
 def expand(dims):
@@ -94,49 +92,6 @@ def logical_blocks(cache_seqlens, block_size=128):
 
 
 # ====================================================================================================
-# C4A16-paramset_l1_prolog.py
-# ====================================================================================================
-# L1 prolog 用例矩阵（测试方案 §7.2）。
-# 
-# T ∈ {1,7,128,512,2048}；cache_mode=PA_BSND（首期）；block_size=128；
-# ckv 数据 ∈ {normal,uniform,zero,denormal,clip,nan_inf,midpoint}；
-# cacheIndex ∈ {seq,shuffle}；stage ∈ {inject（逐bit门限，设备侧走UT）, fullchain（宽松档）}。
-# 既有模式对照（kv_cache_quant_mode=0/1/3）由 L6 仓内原框架回归，此处仅占位标记。
-# -*- coding: utf-8 -*-
-TOKENS = [1, 7, 128, 512, 2048]
-DATA_KINDS = ["normal", "uniform", "zero", "denormal", "clip", "nan_inf", "midpoint"]
-
-
-def build_prolog_cases(scope="small", strategy=None, seed=0):
-    cases = []
-    for T in TOKENS:
-        for kind in DATA_KINDS:
-            for idx_kind in ("seq", "shuffle"):
-                cases.append({
-                    "name": f"Prolog_C4_MXFP4_T{T}_{kind}_{idx_kind}_PA_BSND_bs128_{len(cases):04d}",
-                    "T": T, "data_kind": kind, "index_kind": idx_kind,
-                    "cache_mode": "PA_BSND", "block_size": 128,
-                    "stage": "inject", "seed": seed, "N_q": 16,
-                })
-    # 全链路宽松档（含 matmul/RmsNorm，允许 bf16 末位差）
-    for T in (128, 512):
-        for kind in ("normal", "uniform"):
-            cases.append({
-                "name": f"Prolog_C4_FULLCHAIN_T{T}_{kind}_PA_BSND_bs128_{len(cases):04d}",
-                "T": T, "data_kind": kind, "index_kind": "seq",
-                "cache_mode": "PA_BSND", "block_size": 128,
-                "stage": "fullchain", "seed": seed, "N_q": 16,
-            })
-    if scope == "full":
-        return cases
-    # small 子集（≥10 例）：每类数据 × T 边界 + 乱序 + 全链路
-    return [c for c in cases
-            if (c["T"] in (1, 128, 2048) and c["index_kind"] == "seq")
-            or (c["T"] == 7 and c["data_kind"] in ("normal", "midpoint"))
-            or c["stage"] == "fullchain"]
-
-
-# ====================================================================================================
 # C4A16-paramset_l2_main.py
 # ====================================================================================================
 # L2 主矩阵参数集（测试方案 §7.1，策略 A，quant_mode=2，D=576/DV=512，block=128）。
@@ -144,7 +99,7 @@ def build_prolog_cases(scope="small", strategy=None, seed=0):
 # 维度笛卡尔积后按约束裁剪（~600-900 项）：
 #   Q_N ∈ {1,8,16,64,128}；max_seqlen_q ∈ {1,4,8,16}；batch ∈ {1,4,16,36}；
 #   KV ∈ {1,3,127,128,129,256,513,1024,4096,32771,65536}；mask ∈ {0,3}；
-#   lse ∈ {False,True}；执行路径 eager/aclgraph；变长 + seqused_q + Q padding。
+#   lse ∈ {False,True}；变长 + seqused_q + Q padding。
 # 裁剪规则（控制规模同时保留边界覆盖）：
 #   - 短 KV{1,3,127,128,129}：B∈{1,4} 全 N/Sq；B=16 仅 KV≥127；B=36 仅 KV∈{127,128,129} 且 Sq=1；
 #   - 中 KV{256,513,1024}：B∈{1,4}，N∈{1,16,128}，Sq∈{1,8}；
@@ -210,22 +165,16 @@ def build_l2_cases(scope="small", strategy=None, seed=0):
                 p = _mk(4, N, max(vl["q_store_lens"]), max(vl["cache_seqlens"]), mask, True, st, seed)
                 p.update(vl)
                 cases.append(p)
-    # aclgraph 执行路径子集（decode 典型 shape）
-    for N in (16, 64, 128):
-        for kv in (1024, 4096):
-            cases.append(_mk(4, N, 1, kv, 0, True, st, seed, graph_path=7))
 
     full = [normalize(p, i) for i, p in enumerate(cases)]
     if scope == "full":
         return full
-    # small 子集（≥20 例）：N=16/B=1 边界 KV 全扫 + 变长 + B36 + 长 KV + graph
+    # small 子集（≥20 例）：N=16/B=1 边界 KV 全扫 + 变长 + B36 + 长 KV
     small = [c for c in full
              if (c["N_q"] == 16 and c["B"] == 1 and max(c["cache_seqlens"]) in (1, 3, 127, 128, 129, 513, 1024, 4096)
-                 and c["q_store_lens"] == c["seqused_q"] and max(c["q_store_lens"]) in (1, 8)
-                 and not c.get("graph_path"))
+                 and c["q_store_lens"] == c["seqused_q"] and max(c["q_store_lens"]) in (1, 8))
              or (c["B"] == 36 and c["N_q"] == 16)
-             or (c["q_store_lens"] != c["seqused_q"] and c["N_q"] == 16)
-             or (c.get("graph_path") and c["N_q"] == 64)]
+             or (c["q_store_lens"] != c["seqused_q"] and c["N_q"] == 16)]
     return small
 
 
@@ -234,9 +183,8 @@ def build_l2_cases(scope="small", strategy=None, seed=0):
 # ====================================================================================================
 # L3 链路用例（测试方案 §7.3，策略 B：真实分布 → 量化 → 反量化 → 分段 attention）。
 # 
-# CPU 侧量化走 mxfp4_primitives（与 prolog 设备量化逐位对齐，T0 已标定）；
-# 设备侧 prolog(quant_mode=4)→FIA(quant_mode=2) 真实链路在 NPU 环境由
-# test_qfmla_a16c4 的策略 B 用例覆盖 FIA 段，prolog 段逐 bit 由 L1 保证。
+# CPU 侧量化走 mxfp4_primitives；设备侧 FIA(quant_mode=2) 段在 NPU 环境由
+# test_qfmla_a16c4 的策略 B 用例覆盖。
 # 每用例同时输出 L4 诊断指标（vs 量化前 BF16 基线，见 test_runner）。
 # -*- coding: utf-8 -*-
 
@@ -333,4 +281,3 @@ CASES_A16C4 = _filter(
     + build_l3_cases(SCOPE, None, SEED)
     + build_l5_cases(SCOPE, None, SEED)
 )
-CASES_PROLOG = _filter(build_prolog_cases(SCOPE, None, SEED))

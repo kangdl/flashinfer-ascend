@@ -35,16 +35,17 @@
 extern "C" {
 #endif
 
-aclnnStatus aclnnQuantFlashMlaMetadataGetWorkspaceSize(const aclTensor* cacheSeqlens, int64_t numHeadsQ,
-                                                       int64_t numHeadsKv, int64_t quantMode,
-                                                       const aclTensor* cuSeqlensQOptional,
-                                                       const aclTensor* sequsedQOptional, int64_t maxSeqlenQ,
-                                                       int64_t maxSeqlenKv, int64_t headDimQk, int64_t headDimV,
-                                                       int64_t maskMode, const char* layoutQ, const aclTensor* metaData,
-                                                       uint64_t* workspaceSize, aclOpExecutor** executor)
+__attribute__((visibility("default"))) aclnnStatus aclnnFiQuantFlashMlaMetadataGetWorkspaceSize(const aclTensor* cacheSeqlens,
+                                                         const aclTensor* cuSeqlensQOptional,
+                                                         const aclTensor* sequsedQOptional, int64_t numHeadsQ,
+                                                         int64_t numHeadsKv, int64_t quantMode, int64_t maxSeqlenQ,
+                                                         int64_t maxSeqlenKv, int64_t headDimQk, int64_t headDimV,
+                                                         int64_t maskMode, const char* layoutQ,
+                                                         const aclTensor* metaData, uint64_t* workspaceSize,
+                                                         aclOpExecutor** executor)
 {
-    L2_DFX_PHASE_1(aclnnQuantFlashMlaMetadata,
-                   DFX_IN(cacheSeqlens, numHeadsQ, numHeadsKv, quantMode, cuSeqlensQOptional, sequsedQOptional,
+    L2_DFX_PHASE_1(aclnnFiQuantFlashMlaMetadata,
+                   DFX_IN(cacheSeqlens, cuSeqlensQOptional, sequsedQOptional, numHeadsQ, numHeadsKv, quantMode,
                           maxSeqlenQ, maxSeqlenKv, headDimQk, headDimV, maskMode, layoutQ),
                    DFX_OUT(metaData));
 
@@ -119,11 +120,11 @@ aclnnStatus aclnnQuantFlashMlaMetadataGetWorkspaceSize(const aclTensor* cacheSeq
     return ACLNN_SUCCESS;
 }
 
-__attribute__((visibility("default"))) aclnnStatus aclnnQuantFlashMlaMetadata(void* workspace, uint64_t workspaceSize,
-                                                                              aclOpExecutor* executor,
-                                                                              aclrtStream stream)
+__attribute__((visibility("default"))) aclnnStatus aclnnFiQuantFlashMlaMetadata(void* workspace, uint64_t workspaceSize,
+                                                                                aclOpExecutor* executor,
+                                                                                aclrtStream stream)
 {
-    L2_DFX_PHASE_2(aclnnQuantFlashMlaMetadata);
+    L2_DFX_PHASE_2(aclnnFiQuantFlashMlaMetadata);
     return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
 }
 

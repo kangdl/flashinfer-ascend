@@ -426,7 +426,7 @@ bool QuantFlashMlaMetadataCpuKernel::GenMetaData(SectionStreamKResult& splitRes)
 }
 
 namespace {
-static const char* kernelType = "QuantFlashMlaMetadata";
+static const char* kernelType = "FiQuantFlashMlaMetadata";
 REGISTER_CPU_KERNEL(kernelType, QuantFlashMlaMetadataCpuKernel);
 } // namespace
 

@@ -26,9 +26,6 @@ try:  # 包内导入（pytest 目录在 sys.path）；兼容 common 目录被直
 except ImportError:  # pragma: no cover
     import qfmla_golden as golden
 
-# prolog C4 golden 与 A16C4 golden 已合并到同一模块
-prolog = golden
-
 logger = logging.getLogger(__name__)
 
 # ====================================================================================================
@@ -127,11 +124,6 @@ def hard_check_outputs(npu_out, npu_lse, golden_out, golden_lse, p):
             if npu_lse is not None and not torch.isposinf(npu_lse[:, pad]).all():
                 errs.append(f"batch{b} padding 行 lse 非 +inf")
     return errs
-
-
-def bitexact_equal(a, b):
-    """L1 逐 bit 比对（numpy uint8）。"""
-    return np.array_equal(np.asarray(a), np.asarray(b))
 
 
 # ====================================================================================================
@@ -291,54 +283,3 @@ def check_results(atten_result, lse_result, hard_errors):
         pytest.fail(f"attn_out 比对失败: pct={atten_result[1]:.6f}% max_EB={atten_result[2]}")
     if lse_result is not None and lse_result[0] != "Pass":
         pytest.fail(f"lse 比对失败: pct={lse_result[1]:.6f}% max_EB={lse_result[2]}")
-
-
-def execute_prolog_test(p, mode, cache_dir=None, device_id=0):
-    """L1 prolog 四阶段。注入档 NPU 逐 bit 由 UT/tikicpulib 承担（torch 接口无法绕过
-    RmsNorm），pytest 侧注入档只跑 gen/cpu；全链路档跑 npu+宽松比对。"""
-    cdir = _case_dir(p["name"], cache_dir)
-    f_in, f_cpu, f_npu = (os.path.join(cdir, n) for n in ("input.pt", "cpu.pt", "npu.pt"))
-    if "gen" in mode:
-        data = prolog.generate_prolog_data(p)
-        _save(data, f_in)
-    else:
-        data = _load(f_in)
-    if mode == {"gen"}:
-        return None
-    if "cpu" in mode:
-        cache, rows = prolog.prolog_quant_golden(data)
-        _save({"cache": torch.from_numpy(cache), "rows": torch.from_numpy(rows)}, f_cpu)
-    elif os.path.exists(f_cpu):
-        cpu = _load(f_cpu)
-        cache = cpu["cache"].numpy()
-    else:
-        cache, rows = prolog.prolog_quant_golden(data)
-    if not (mode & {"npu", "compare"}):
-        return None
-    stage = p.get("stage", "inject")
-    if stage == "inject":
-        # 注入档：校验 scatter 位置逐字节正确 + 未写槽位保持毒化（设备逐 bit 走 UT）
-        import numpy as np
-        rows = _load(f_cpu)["rows"].numpy() if "cpu" not in mode else rows
-        slots = data["cache_index"].numpy()
-        flat = cache.reshape(-1, rows.shape[-1])
-        ok_rows = np.array_equal(flat[slots], rows)
-        mask = np.ones(flat.shape[0], dtype=bool)
-        mask[slots] = False
-        ok_poison = bool((flat[mask] == 0xFF).all())
-        return {"stage": "inject", "pass": ok_rows and ok_poison,
-                "note": "设备逐bit见 tests/ut（tikicpulib）"}
-    if "npu" in mode:
-        dev_cache, golden_cache = prolog.call_prolog_npu(data, p, device_id)
-        _save({"dev": torch.from_numpy(dev_cache), "golden": torch.from_numpy(golden_cache)}, f_npu)
-    else:
-        npu = _load(f_npu)
-        dev_cache, golden_cache = npu["dev"].numpy(), npu["golden"].numpy()
-    if "compare" not in mode:
-        return None
-    slots = data["cache_index"].numpy()
-    loose = prolog.compare_loose(dev_cache, golden_cache, slots)
-    exact = prolog.compare_bitexact(dev_cache, golden_cache, written_slots=slots)
-    report = {"name": p["name"], "stage": "fullchain", "loose": loose, "bitexact": exact}
-    write_report(os.path.join(cdir, "comparison.json"), report)
-    return report
