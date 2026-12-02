@@ -1,7 +1,6 @@
 # Author-owned options for the MLA C4A16 mixed_quant_flash_mla op package.
 # Migrated from gqa-c4a4-kernel2 @ mla-c4a16 (quant_mode=2 A16C4 + FP8 mode=1).
-# Source provenance: op_host/op_kernel sub-CMakeLists retained for the standalone
-# ops-transformer build; the flashinfer recipe build uses the hooks below.
+# Source provenance: the flashinfer recipe build uses the hooks below.
 #
 # Capture the operator directory at include time: inside the hook functions
 # CMAKE_CURRENT_LIST_DIR would resolve to the *caller's* directory.
@@ -14,7 +13,6 @@ function(flashinfer_configure_host target)
     ${QFMLA_DIR}/../common
     ${QFMLA_DIR}/../common/include
     ${QFMLA_DIR}/../common/include/op_kernel
-    ${QFMLA_DIR}/torch_extension/common
     ${ASCEND_CANN_PACKAGE_PATH}/include/op_common
     ${ASCEND_CANN_PACKAGE_PATH}/aarch64-linux/include)
   # Host checkers/tiling reference Ops::Base::ToString (op_common/log/log.h),
