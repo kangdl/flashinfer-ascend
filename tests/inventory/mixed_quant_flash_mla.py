@@ -4,7 +4,7 @@ from flashinfer.runtime import CapabilityCase, CapabilitySpec
 from tests.inventory import ReviewedKernel
 
 
-KERNELS = tuple(
+KERNELS = (
     ReviewedKernel(
         "ascendc/attention/mixed_quant_flash_mla/native/Ascend950",
         CapabilitySpec(
