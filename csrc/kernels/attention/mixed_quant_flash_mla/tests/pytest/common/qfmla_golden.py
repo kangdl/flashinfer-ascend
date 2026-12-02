@@ -889,15 +889,21 @@ def call_npu(data, p, device_id=0):
         raise RuntimeError("flashinfer 原生算子不可用，无法执行 NPU 阶段")
     torch.npu.set_device(int(device_id))
     dev = torch.device("npu", int(device_id))
-    q = data["q"].to(dev)
-    k_cache = data["k_cache"].to(dev)
-    bt = data["block_table"].to(dev)
-    seqlens_t = data["cache_seqlens"].to(dev)
-    cu_t = data["cu_seqlens_q"].to(dev)
+    # TorchNPU 会把四维张量标成 NCHW；原生 infer 只接受物理 ND，需显式 cast 成 acl_format=2。
+    import torch_npu
+
+    def to_nd(t):
+        return torch_npu.npu_format_cast(t.to(dev), 2)
+
+    q = to_nd(data["q"])
+    k_cache = to_nd(data["k_cache"])
+    bt = to_nd(data["block_table"])
+    seqlens_t = to_nd(data["cache_seqlens"])
+    cu_t = to_nd(data["cu_seqlens_q"])
     store = [int(s) for s in p.get("q_store_lens", p["seqused_q"])]
-    # pybind 绑定要求 seqused_q 为 Tensor；缺省时传存储长度全有效张量（语义等价于无 padding）
-    sq_t = data["seqused_q"].to(dev) if data["seqused_q"] is not None else torch.tensor(
-        store, dtype=torch.int32, device=dev)
+    # 原生绑定要求 seqused_q 为 Tensor；缺省时传存储长度全有效张量（语义等价于无 padding）
+    sq_t = to_nd(data["seqused_q"]) if data["seqused_q"] is not None else to_nd(
+        torch.tensor(store, dtype=torch.int32))
     seqlens = [int(s) for s in p["cache_seqlens"]]
     metadata = None
     if meta_op is not None:
@@ -910,7 +916,7 @@ def call_npu(data, p, device_id=0):
     # mask_mode=3 须传真实 causal mask 张量（约定同原始 QFMLA：triu(ones,1) int8，1=掩码）
     mask_t = None
     if int(p.get("mask_mode", 0)) == 3:
-        mask_t = torch.triu(torch.ones(2048, 2048, dtype=torch.bool), diagonal=1).to(torch.int8).to(dev)
+        mask_t = to_nd(torch.triu(torch.ones(2048, 2048, dtype=torch.bool), diagonal=1).to(torch.int8))
 
     def _invoke():
         return fa_op(

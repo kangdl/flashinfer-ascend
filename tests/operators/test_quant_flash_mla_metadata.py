@@ -41,8 +41,7 @@ def test_split_packages_exchange_mla_metadata(npu_runtime, aot_runtime, mode, kl
         mask_mode=options["mask_mode"], backend="ascendc",
     )
     assert schedule.shape[0] == 2 and int(schedule[0, 0]) > 0
-    out, lse = flashinfer.mixed_quant_flash_mla(
-        *args, **{**options, "metadata": schedule}, backend="ascendc")
+    out, lse = flashinfer.mixed_quant_flash_mla(*args, **{**options, "metadata": schedule})
     torch.npu.synchronize()
     for actual, reference, (atol, rtol) in zip((out, lse), expected, TOLERANCES):
         torch.testing.assert_close(actual.cpu(), reference, atol=atol, rtol=rtol)
