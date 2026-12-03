@@ -39,7 +39,7 @@ private:
 
     // 校验基础属性: maxSeqlen / numHeads / headDim / quantMode / layout
     // 文档约束: num_heads_kv仅支持1(MLA KV_N=1); head_dim_qk仅支持576; head_dim_v仅支持512;
-    // quantMode当前仅支持1(FP8_E4M3), layout_q仅支持TND
+    // quantMode当前仅支持2(A16C4 MXFP4), layout_q仅支持TND
     static inline aclnnStatus CheckBaseAttr(int64_t maxSeqlenQ, int64_t maxSeqlenKv, int64_t numHeadsQ,
                                             int64_t numHeadsKv, int64_t headDimQk, int64_t headDimV, int64_t quantMode,
                                             const char* layoutQ);
@@ -84,11 +84,9 @@ inline aclnnStatus QuantFlashMlaMetadataCheck::CheckBaseAttr(int64_t maxSeqlenQ,
                                                              int64_t numHeadsKv, int64_t headDimQk, int64_t headDimV,
                                                              int64_t quantMode, const char* layoutQ)
 {
-    constexpr int64_t MLA_FP8_E4M3_FULLQUANT = 1;
     constexpr int64_t MLA_A16C4_MXFP4_PERBLOCK32 = 2;
-    CHECK_COND(quantMode == MLA_FP8_E4M3_FULLQUANT || quantMode == MLA_A16C4_MXFP4_PERBLOCK32, ACLNN_ERR_RUNTIME_ERROR,
-               "quantMode only supports 1 (MLA_FP8_E4M3_FULLQUANT) or 2 (MLA_A16C4_MXFP4_PERBLOCK32), but got %ld",
-               quantMode);
+    CHECK_COND(quantMode == MLA_A16C4_MXFP4_PERBLOCK32, ACLNN_ERR_RUNTIME_ERROR,
+               "quantMode only supports 2 (MLA_A16C4_MXFP4_PERBLOCK32), but got %ld", quantMode);
 
     // -1表示未传; 显式传入时序列长度必须大于0。Q侧当前最大支持16。
     // 场景相关的存在性约束由 CheckExistency(特性交叉校验)负责: TND时与seqused_q至少传1个

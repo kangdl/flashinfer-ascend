@@ -16,7 +16,6 @@
 #include "l0_quant_flash_mla_metadata.h"
 #include <cstring>
 #include "aclnn/aclnn_base.h"
-#include "aclnn_kernels/contiguous.h"
 #include "acl/acl_rt.h"
 #include "aclnn_kernels/common/op_error_check.h"
 #include "opdev/common_types.h"
@@ -35,16 +34,17 @@
 extern "C" {
 #endif
 
-aclnnStatus aclnnQuantFlashMlaMetadataGetWorkspaceSize(const aclTensor* cacheSeqlens, int64_t numHeadsQ,
-                                                       int64_t numHeadsKv, int64_t quantMode,
-                                                       const aclTensor* cuSeqlensQOptional,
-                                                       const aclTensor* sequsedQOptional, int64_t maxSeqlenQ,
-                                                       int64_t maxSeqlenKv, int64_t headDimQk, int64_t headDimV,
-                                                       int64_t maskMode, const char* layoutQ, const aclTensor* metaData,
-                                                       uint64_t* workspaceSize, aclOpExecutor** executor)
+__attribute__((visibility("default"))) aclnnStatus aclnnFiQuantFlashMlaMetadataGetWorkspaceSize(const aclTensor* cacheSeqlens,
+                                                         const aclTensor* cuSeqlensQOptional,
+                                                         const aclTensor* sequsedQOptional, int64_t numHeadsQ,
+                                                         int64_t numHeadsKv, int64_t quantMode, int64_t maxSeqlenQ,
+                                                         int64_t maxSeqlenKv, int64_t headDimQk, int64_t headDimV,
+                                                         int64_t maskMode, const char* layoutQ,
+                                                         const aclTensor* metaData, uint64_t* workspaceSize,
+                                                         aclOpExecutor** executor)
 {
-    L2_DFX_PHASE_1(aclnnQuantFlashMlaMetadata,
-                   DFX_IN(cacheSeqlens, numHeadsQ, numHeadsKv, quantMode, cuSeqlensQOptional, sequsedQOptional,
+    L2_DFX_PHASE_1(aclnnFiQuantFlashMlaMetadata,
+                   DFX_IN(cacheSeqlens, cuSeqlensQOptional, sequsedQOptional, numHeadsQ, numHeadsKv, quantMode,
                           maxSeqlenQ, maxSeqlenKv, headDimQk, headDimV, maskMode, layoutQ),
                    DFX_OUT(metaData));
 
@@ -59,30 +59,8 @@ aclnnStatus aclnnQuantFlashMlaMetadataGetWorkspaceSize(const aclTensor* cacheSeq
                                                        maxSeqlenKv, numHeadsQ, numHeadsKv, headDimQk, headDimV,
                                                        quantMode, maskMode, layoutQ, metaData);
     CHECK_RET(ret == ACLNN_SUCCESS, ret);
-    const aclTensor* cacheSeqlensContiguous = nullptr;
-    if (cacheSeqlens != nullptr) {
-        cacheSeqlensContiguous = l0op::Contiguous(cacheSeqlens, uniqueExecutor.get());
-        if (cacheSeqlensContiguous == nullptr) {
-            OP_LOGE(ACLNN_ERR_INNER_NULLPTR, "cacheSeqlens contiguous is null");
-            return ACLNN_ERR_INNER_NULLPTR;
-        }
-    }
-    const aclTensor* cuSeqlensQOptionalContiguous = nullptr;
-    if (cuSeqlensQOptional != nullptr) {
-        cuSeqlensQOptionalContiguous = l0op::Contiguous(cuSeqlensQOptional, uniqueExecutor.get());
-        if (cuSeqlensQOptionalContiguous == nullptr) {
-            OP_LOGE(ACLNN_ERR_INNER_NULLPTR, "cuSeqlensQOptional contiguous is null");
-            return ACLNN_ERR_INNER_NULLPTR;
-        }
-    }
-    const aclTensor* sequsedQOptionalContiguous = nullptr;
-    if (sequsedQOptional != nullptr) {
-        sequsedQOptionalContiguous = l0op::Contiguous(sequsedQOptional, uniqueExecutor.get());
-        if (sequsedQOptionalContiguous == nullptr) {
-            OP_LOGE(ACLNN_ERR_INNER_NULLPTR, "sequsedQOptional contiguous is null");
-            return ACLNN_ERR_INNER_NULLPTR;
-        }
-    }
+    // 长度张量的 contiguous ND 约束由 Python infer 层保证；这里不再调 l0op::Contiguous，
+    // 该符号不在 AICPU 配方链接的 nnopbase 中，会让 libcust_opapi.so dlopen 失败。
     // 与主算子 ACLNN tiling 保持一致：优先获取当前线程的有效核数（含 stream 控核）。
     // 查询失败时，与 opbase InitL2Phase1Context 一样回退到硬件平台核数。
     const op::PlatformInfo& npuInfo = op::GetCurrentPlatformInfo();
@@ -109,7 +87,7 @@ aclnnStatus aclnnQuantFlashMlaMetadataGetWorkspaceSize(const aclTensor* cacheSeq
     }
 
     auto output = l0op::QuantFlashMlaMetadata(
-        cacheSeqlensContiguous, cuSeqlensQOptionalContiguous, sequsedQOptionalContiguous, maxSeqlenQ, maxSeqlenKv,
+        cacheSeqlens, cuSeqlensQOptional, sequsedQOptional, maxSeqlenQ, maxSeqlenKv,
         numHeadsQ, numHeadsKv, headDimQk, headDimV, quantMode, maskMode, layoutQ, socVersion, aicCoreNum, aivCoreNum,
         metadataDimNum, metadataRowSize, metaData, uniqueExecutor.get());
     CHECK_RET(output != nullptr, ACLNN_ERR_INNER_NULLPTR);
@@ -119,11 +97,11 @@ aclnnStatus aclnnQuantFlashMlaMetadataGetWorkspaceSize(const aclTensor* cacheSeq
     return ACLNN_SUCCESS;
 }
 
-__attribute__((visibility("default"))) aclnnStatus aclnnQuantFlashMlaMetadata(void* workspace, uint64_t workspaceSize,
-                                                                              aclOpExecutor* executor,
-                                                                              aclrtStream stream)
+__attribute__((visibility("default"))) aclnnStatus aclnnFiQuantFlashMlaMetadata(void* workspace, uint64_t workspaceSize,
+                                                                                aclOpExecutor* executor,
+                                                                                aclrtStream stream)
 {
-    L2_DFX_PHASE_2(aclnnQuantFlashMlaMetadata);
+    L2_DFX_PHASE_2(aclnnFiQuantFlashMlaMetadata);
     return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
 }
 

@@ -214,7 +214,7 @@ __simd_vf__ void ComputeScaleValue_8_VF(__ubuf__ uint16_t* lseSink, __ubuf__ T* 
         // 如果 softmaxMax 等于负无穷，则将 lse 结果置为 inf
         Reg::Compare<float, CMPMODE::EQ>(pregCompare, vregLseMax, vregMinValue, pregTailN);
         Reg::Select<T>(vregRes, vregInfValue, vregRes, pregCompare);
-        Reg::StoreAlign<T, StoreDist::DIST_NORM_B32>(lseUb, vregRes, pregTailN);
+        Reg::StoreAlign<T, Reg::StoreDist::DIST_NORM_B32>(lseUb, vregRes, pregTailN);
     }
 
     Reg::LocalMemBar<Reg::MemType::VEC_STORE, Reg::MemType::VEC_LOAD>();
@@ -274,7 +274,7 @@ __simd_vf__ void ComputeScaleValue_8_VF_FD(__ubuf__ T* lseSink, __ubuf__ T* lseM
         Reg::LoadAlign<T, Reg::LoadDist::DIST_NORM>(vregLseMaxTmp, (__ubuf__ float*&)lseMaxTmp + i * dealCount);
         Reg::Max<T, Reg::MaskMergeMode::ZEROING>(vregLseMax, vregLseMax, vregLseMaxTmp, pregTailN);
     }
-    Reg::StoreAlign<T, StoreDist::DIST_NORM_B32>(lseMaxReduce, vregLseMax, pregTailN);
+    Reg::StoreAlign<T, Reg::StoreDist::DIST_NORM_B32>(lseMaxReduce, vregLseMax, pregTailN);
 
     for (i = 0; i < static_cast<uint16_t>(actualCombineLoopSize); ++i) {
         Reg::LoadAlign<T, Reg::LoadDist::DIST_NORM>(vregLseMaxTmp, (__ubuf__ float*&)lseMaxTmp + i * dealCount);
@@ -309,7 +309,7 @@ __simd_vf__ void ComputeScaleValue_8_VF_FD(__ubuf__ T* lseSink, __ubuf__ T* lseM
         // 如果 softmaxMax 等于负无穷，则将 lse 结果置为 inf
         Reg::Compare<float, CMPMODE::EQ>(pregCompare, vregLseMax, vregMinValue, pregTailN);
         Reg::Select<T>(vregRes, vregInfValue, vregRes, pregCompare);
-        Reg::StoreAlign<T, StoreDist::DIST_NORM_B32>(lseOutUb, vregRes, pregTailN);
+        Reg::StoreAlign<T, Reg::StoreDist::DIST_NORM_B32>(lseOutUb, vregRes, pregTailN);
     }
 
     Reg::LocalMemBar<Reg::MemType::VEC_STORE, Reg::MemType::VEC_LOAD>();
@@ -351,7 +351,7 @@ __simd_vf__ void ComputeScaleValue_8_VF_FD_MinUb(__ubuf__ T* lseSink, __ubuf__ T
         Reg::LoadAlign<T, Reg::LoadDist::DIST_NORM>(vregLseMaxTmp, (__ubuf__ float*&)lseMaxTmp + i * dealCount);
         Reg::Max<T, Reg::MaskMergeMode::ZEROING>(vregLseMax, vregLseMax, vregLseMaxTmp, pregTailN);
     }
-    Reg::StoreAlign<T, StoreDist::DIST_NORM_B32>(lseMaxReduce, vregLseMax, pregTailN);
+    Reg::StoreAlign<T, Reg::StoreDist::DIST_NORM_B32>(lseMaxReduce, vregLseMax, pregTailN);
 
     for (uint16_t i = 0; i < static_cast<uint16_t>(actualCombineLoopSize); ++i) {
         Reg::LoadAlign<T, Reg::LoadDist::DIST_NORM>(vregLseMaxTmp, (__ubuf__ float*&)lseMaxTmp + i * dealCount);
@@ -531,8 +531,8 @@ __simd_vf__ void ComputeScaleValue_16_VF(__ubuf__ uint16_t* lseSink, __ubuf__ ui
         Reg::Compare<float, CMPMODE::EQ>(pregCompare2, vregLseMax2, vregMinValue, pregTailN2);
         Reg::Select<T>(vregRes, vregInfValue, vregRes, pregCompare);
         Reg::Select<T>(vregRes2, vregInfValue, vregRes2, pregCompare2);
-        Reg::StoreAlign<T, StoreDist::DIST_NORM_B32>(lseUb, vregRes, pregTailN);
-        Reg::StoreAlign<T, StoreDist::DIST_NORM_B32>(lseUb2, vregRes2, pregTailN2);
+        Reg::StoreAlign<T, Reg::StoreDist::DIST_NORM_B32>(lseUb, vregRes, pregTailN);
+        Reg::StoreAlign<T, Reg::StoreDist::DIST_NORM_B32>(lseUb2, vregRes2, pregTailN2);
     }
 
     Reg::LocalMemBar<Reg::MemType::VEC_STORE, Reg::MemType::VEC_LOAD>();

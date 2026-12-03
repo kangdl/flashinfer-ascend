@@ -16,7 +16,7 @@
 #ifndef FLASH_ATTENTION_UTIL_REGBASE_H
 #define FLASH_ATTENTION_UTIL_REGBASE_H
 
-#include "util.h"
+#include "../util.h"
 
 using AscendC::QuePosition;
 using AscendC::TQue;
