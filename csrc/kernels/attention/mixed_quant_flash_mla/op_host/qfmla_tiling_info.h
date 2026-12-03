@@ -36,22 +36,15 @@ constexpr int64_t QFMLA_COMBINE_C4_DTILE = 400;        // 行字节宽度
 constexpr int64_t QFMLA_COMBINE_C4_KROPE_OFFSET = 256; // krope 段行内字节偏移
 constexpr int64_t QFMLA_COMBINE_C4_SCALE_OFFSET = 384; // E8M0 scale 段行内字节偏移
 constexpr int64_t QFMLA_MXFP4_BLOCK_SIZE = 32;         // 沿 head_dim 量化分组大小
-constexpr int64_t QFMLA_CKV_DIM = 512;                 // ckv latent 维度
-constexpr int64_t QFMLA_KROPE_DIM = 64;                // krope 维度
 
 // 输入layout（q）
 enum class QfmlaLayout : int64_t {
-    BSND = 0,
-    BNSD = 1,
     TND = 2,
 };
 
 // 输出layout（attn_out）
 enum class QfmlaOutLayout : int64_t {
-    BSND = 0,
-    BNSD = 1,
     TND = 2,
-    NTD = 3,
 };
 
 // KV cache layout

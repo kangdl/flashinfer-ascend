@@ -226,43 +226,22 @@ ge::graphStatus QfmlaInfoParser::GetQuantMode()
 ge::graphStatus QfmlaInfoParser::GetQShapeInfo()
 {
     const auto& qShape = opParamInfo_.query.shape->GetStorageShape();
-    if (layoutQ_ == QfmlaLayout::TND) {
-        if (qShape.GetDimNum() != 3) {
-            OP_LOGE_FOR_INVALID_SHAPEDIM_WITH_REASON(opName_, QUERY_NAME,
-                                                     (std::to_string(qShape.GetDimNum()) + "D").c_str(),
-                                                     "The shape dim of q must be 3D when layout_q is TND");
-            return ge::GRAPH_FAILED;
-        }
-        qTSize_ = qShape.GetDim(0);
-        n1Size_ = qShape.GetDim(1);
-        headDimQk_ = qShape.GetDim(2);
-        OP_CHECK_IF(opParamInfo_.cuSeqlensQ.tensor == nullptr,
-                    OP_LOGE_FOR_INVALID_VALUE_WITH_REASON(opName_, CU_SEQLENS_Q_NAME, "provided",
-                                                          "When layout_q is TND, cu_seqlens_q must be provided"),
-                    return ge::GRAPH_FAILED);
-        // Use required cache_seqlens as B so an invalid cu_seqlens_q shape reaches its own checker.
-        bSize_ = opParamInfo_.cacheSeqlens.tensor->GetShapeSize();
-        s1Size_ = (opParamInfo_.maxSeqlenQ != nullptr && *opParamInfo_.maxSeqlenQ > 0) ? *opParamInfo_.maxSeqlenQ : -1;
-    } else {
-        if (qShape.GetDimNum() != 4) {
-            OP_LOGE_FOR_INVALID_SHAPEDIM_WITH_REASON(opName_, QUERY_NAME,
-                                                     (std::to_string(qShape.GetDimNum()) + "D").c_str(),
-                                                     "The shape dim of q must be 4D when layout_q is BSND/BNSD");
-            return ge::GRAPH_FAILED;
-        }
-        if (layoutQ_ == QfmlaLayout::BSND) {
-            bSize_ = qShape.GetDim(0);
-            s1Size_ = qShape.GetDim(1);
-            n1Size_ = qShape.GetDim(2);
-            headDimQk_ = qShape.GetDim(3);
-        } else { // BNSD
-            bSize_ = qShape.GetDim(0);
-            n1Size_ = qShape.GetDim(1);
-            s1Size_ = qShape.GetDim(2);
-            headDimQk_ = qShape.GetDim(3);
-        }
-        qTSize_ = bSize_ * s1Size_;
+    if (qShape.GetDimNum() != 3) {
+        OP_LOGE_FOR_INVALID_SHAPEDIM_WITH_REASON(opName_, QUERY_NAME,
+                                                 (std::to_string(qShape.GetDimNum()) + "D").c_str(),
+                                                 "The shape dim of q must be 3D when layout_q is TND");
+        return ge::GRAPH_FAILED;
     }
+    qTSize_ = qShape.GetDim(0);
+    n1Size_ = qShape.GetDim(1);
+    headDimQk_ = qShape.GetDim(2);
+    OP_CHECK_IF(opParamInfo_.cuSeqlensQ.tensor == nullptr,
+                OP_LOGE_FOR_INVALID_VALUE_WITH_REASON(opName_, CU_SEQLENS_Q_NAME, "provided",
+                                                      "When layout_q is TND, cu_seqlens_q must be provided"),
+                return ge::GRAPH_FAILED);
+    // Use required cache_seqlens as B so an invalid cu_seqlens_q shape reaches its own checker.
+    bSize_ = opParamInfo_.cacheSeqlens.tensor->GetShapeSize();
+    s1Size_ = (opParamInfo_.maxSeqlenQ != nullptr && *opParamInfo_.maxSeqlenQ > 0) ? *opParamInfo_.maxSeqlenQ : -1;
     gSize_ = 1;
     return ge::GRAPH_SUCCESS;
 }

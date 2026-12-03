@@ -182,10 +182,8 @@ public:
         constInfo_.scaleValue = static_cast<float>(baseParams.scaleValue);
         constInfo_.coreNum = baseParams.coreNum;
         constInfo_.needInitOutput = emptyTensorParams.needInit;
-        constInfo_.outputLayout = ConvertToQfmlaKernelLayout(baseParams.outputLayout);
         constInfo_.keyStrides.bnStride = baseParams.keyStrides.bnStride;
         constInfo_.keyStrides.n2Stride = baseParams.keyStrides.n2Stride;
-        constInfo_.valueStrides = constInfo_.keyStrides;
         constInfo_.sparseMode = attenMaskParams.maskMode;
         constInfo_.preTokens = 0;
         constInfo_.nextTokens = 0;
@@ -195,9 +193,7 @@ public:
         constInfo_.logSumExpSize = workspaceParams.logSumExpSize;
         constInfo_.maxBlockNumPerBatch = pageAttentionParams.maxBlockNumPerBatch;
         constInfo_.blockSize = pageAttentionParams.blockSize;
-        constInfo_.paLayoutType = pageAttentionParams.paLayoutType;
         constInfo_.isSoftmaxLseEnable = baseParams.isSoftMaxLseEnable;
-        constInfo_.dBasicBlock = Align64Func((uint16_t)constInfo_.dSizeV);
     }
 
     __aicore__ inline uint32_t GetFAMetaDataIndex(uint32_t coreIdx, uint32_t metaIdx, uint32_t sectionIdx)

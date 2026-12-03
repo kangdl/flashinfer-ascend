@@ -14,8 +14,8 @@
  *        规约workspace中间结果到输出，适配int32序列解析与多section metadata调度）
  */
 
-#ifndef MIXED_QUANT_FLASH_MLA_BLOCK_VEC_FLASHDECODE_FP8_H_
-#define MIXED_QUANT_FLASH_MLA_BLOCK_VEC_FLASHDECODE_FP8_H_
+#ifndef MIXED_QUANT_FLASH_MLA_BLOCK_VEC_FLASHDECODE_H_
+#define MIXED_QUANT_FLASH_MLA_BLOCK_VEC_FLASHDECODE_H_
 
 #include "kernel_operator.h"
 #include "kernel_operator_list_tensor_intf.h"
@@ -44,7 +44,7 @@ template <
     LayOutTypeEnum outLayout = LayOutTypeEnum::LAYOUT_TND, S1TemplateType s1TemplateType = S1TemplateType::Aligned64,
     S2TemplateType s2TemplateType = S2TemplateType::Aligned128, DTemplateType dTemplateType = DTemplateType::Aligned576,
     DTemplateType dVTemplateType = DTemplateType::Aligned512>
-class MixedQuantFlashMlaBlockVecFlashDecodeFp8 {
+class MixedQuantFlashMlaBlockVecFlashDecode {
 public:
     // =================================类型定义区=================================
     struct TaskInfo {
@@ -144,7 +144,7 @@ private:
     LocalTensor<T> fdSinkExpBuf_;
 
 public:
-    __aicore__ inline MixedQuantFlashMlaBlockVecFlashDecodeFp8(ConstInfoX& constInfo)
+    __aicore__ inline MixedQuantFlashMlaBlockVecFlashDecode(ConstInfoX& constInfo)
         : constInfo_(constInfo){};
 
     __aicore__ inline void InitGlobalTensor(GlobalTensor<float> lseMaxFdGm, GlobalTensor<float> lseSumFdGm,
@@ -426,11 +426,11 @@ template <
     LayOutTypeEnum outLayout = LayOutTypeEnum::LAYOUT_TND, S1TemplateType s1TemplateType = S1TemplateType::Aligned64,
     S2TemplateType s2TemplateType = S2TemplateType::Aligned128, DTemplateType dTemplateType = DTemplateType::Aligned576,
     DTemplateType dVTemplateType = DTemplateType::Aligned512>
-class MixedQuantFlashMlaBlockVecFlashDecodeFp8Dummy {
+class MixedQuantFlashMlaBlockVecFlashDecodeDummy {
 public:
     using ConstInfoX = QfmlaConstInfo;
-    __aicore__ inline MixedQuantFlashMlaBlockVecFlashDecodeFp8Dummy(ConstInfoX& constInfo){};
+    __aicore__ inline MixedQuantFlashMlaBlockVecFlashDecodeDummy(ConstInfoX& constInfo){};
 };
 
 } // namespace BaseApi
-#endif // MIXED_QUANT_FLASH_MLA_BLOCK_VEC_FLASHDECODE_FP8_H_
+#endif // MIXED_QUANT_FLASH_MLA_BLOCK_VEC_FLASHDECODE_H_

@@ -195,9 +195,6 @@ void MixedQuantFlashMlaTilingA16C4Impl::ComputeTilingData()
         tilingData_.attenMaskParams.attenMaskS2Size = 0;
     }
 
-    // A16C4 固定 PA_COMBINE_C4
-    tilingData_.pageAttentionParams.paLayoutType = 3;
-
     // COMBINE 行布局参数（字节口径）
     tilingData_.combineC4Params.dTile = static_cast<uint32_t>(QFMLA_COMBINE_C4_DTILE);
     tilingData_.combineC4Params.kropeOffset = static_cast<uint32_t>(QFMLA_COMBINE_C4_KROPE_OFFSET);
@@ -223,7 +220,6 @@ void MixedQuantFlashMlaTilingA16C4Impl::SetQfmlaTilingData()
     tilingData_.baseParams.isSoftMaxLseEnable = qfmlaInfo_->returnSoftmaxLse;
     tilingData_.baseParams.isMetadataEnable = qfmlaInfo_->metadataFlag;
     tilingData_.baseParams.coreNum = numBlocks_;
-    tilingData_.baseParams.outputLayout = static_cast<uint32_t>(qfmlaInfo_->layoutOut);
 
     // k_cache非连续stride: COMBINE 行布局仅 0 轴可非连续; V=K_nope复用
     tilingData_.baseParams.keyStrides.bnStride =
@@ -277,7 +273,7 @@ void MixedQuantFlashMlaTilingA16C4Impl::PrintAllTilingData()
             params.t2Size, params.n1Size, params.n2Size);
     OP_LOGD(qfmlaInfo_->opName, "MLA A16C4 s1Size:%d s2Size:%d dSize:%d dSizeV:%d scaleValue:%f", params.s1Size,
             params.s2Size, params.dSize, params.dSizeV, params.scaleValue);
-    OP_LOGD(qfmlaInfo_->opName, "MLA A16C4 paLayoutType:%d blockSize:%d maxBlockNumPerBatch:%d", paParams.paLayoutType,
+    OP_LOGD(qfmlaInfo_->opName, "MLA A16C4 blockSize:%d maxBlockNumPerBatch:%d",
             paParams.blockSize, paParams.maxBlockNumPerBatch);
     OP_LOGD(qfmlaInfo_->opName, "MLA A16C4 combine dTile:%u kropeOffset:%u scaleOffset:%u groupSize:%u", c4Params.dTile,
             c4Params.kropeOffset, c4Params.scaleOffset, c4Params.quantGroupSize);

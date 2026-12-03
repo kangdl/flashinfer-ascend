@@ -55,7 +55,7 @@ inline __aicore__ void mixed_quant_flash_mla_a16c4(__gm__ uint8_t* query, __gm__
                                                          hasAttenMask, KvLayoutType, isFd>;
     // FD合并fp32语义不变, 复用既有FD block(与INPUT_T无关)
     using VecFdBlock =
-        BaseApi::MixedQuantFlashMlaBlockVecFlashDecodeFp8<bfloat16_t, float, OUT_T, inputLayoutType, outputLayoutType,
+        BaseApi::MixedQuantFlashMlaBlockVecFlashDecode<bfloat16_t, float, OUT_T, inputLayoutType, outputLayoutType,
                                                      s1TemplateType, s2TemplateType, dTemplateType, dVTemplateType>;
     using CubeBlockDummy = BaseApi::MixedQuantFlashMlaBlockCubeA16C4Dummy<float, inputLayoutType, s1TemplateType,
                                                                     s2TemplateType, dTemplateType, dVTemplateType,
@@ -65,7 +65,7 @@ inline __aicore__ void mixed_quant_flash_mla_a16c4(__gm__ uint8_t* query, __gm__
                                                  s2TemplateType, dTemplateType, dVTemplateType, hasAttenMask,
                                                  KvLayoutType, isFd>;
     using VecFdBlockDummy =
-        BaseApi::MixedQuantFlashMlaBlockVecFlashDecodeFp8Dummy<bfloat16_t, float, OUT_T, inputLayoutType, outputLayoutType,
+        BaseApi::MixedQuantFlashMlaBlockVecFlashDecodeDummy<bfloat16_t, float, OUT_T, inputLayoutType, outputLayoutType,
                                                           s1TemplateType, s2TemplateType, dTemplateType,
                                                           dVTemplateType>;
 #ifdef __DAV_C310_CUBE__

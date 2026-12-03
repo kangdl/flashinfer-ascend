@@ -82,91 +82,39 @@ ge::graphStatus InferShapeMixedQuantFlashMla(gert::InferShapeContext* context)
     OP_LOGI(context, "MixedQuantFlashMla InferShape: layoutQ=%s, layoutOut=%s, headDimV=%ld, returnLSE=%d.",
             layoutQStr.c_str(), layoutOutStr.c_str(), headDimV, static_cast<int>(returnSoftmaxLse));
 
-    int64_t batchSize = 1;
-    int64_t numHeadsQ = 0;
-    int64_t seqLenQ = 0;
-    bool isTND = false;
-
-    if (layoutQStr == "BSND") {
-        if (qShape->GetDimNum() != 4) {
-            OP_LOGE_FOR_INVALID_SHAPEDIM_WITH_REASON(context->GetNodeName(), "q",
-                                                     std::to_string(qShape->GetDimNum()).c_str(),
-                                                     "The shape dim of q must be 4 when layout_q is BSND");
-            return ge::GRAPH_FAILED;
-        }
-        batchSize = qShape->GetDim(0);
-        seqLenQ = qShape->GetDim(1);
-        numHeadsQ = qShape->GetDim(2);
-    } else if (layoutQStr == "BNSD") {
-        if (qShape->GetDimNum() != 4) {
-            OP_LOGE_FOR_INVALID_SHAPEDIM_WITH_REASON(context->GetNodeName(), "q",
-                                                     std::to_string(qShape->GetDimNum()).c_str(),
-                                                     "The shape dim of q must be 4 when layout_q is BNSD");
-            return ge::GRAPH_FAILED;
-        }
-        batchSize = qShape->GetDim(0);
-        numHeadsQ = qShape->GetDim(1);
-        seqLenQ = qShape->GetDim(2);
-    } else if (layoutQStr == "TND") {
-        if (qShape->GetDimNum() != 3) {
-            OP_LOGE_FOR_INVALID_SHAPEDIM_WITH_REASON(context->GetNodeName(), "q",
-                                                     std::to_string(qShape->GetDimNum()).c_str(),
-                                                     "The shape dim of q must be 3 when layout_q is TND");
-            return ge::GRAPH_FAILED;
-        }
-        seqLenQ = qShape->GetDim(0);
-        numHeadsQ = qShape->GetDim(1);
-        isTND = true;
-    } else {
+    if (layoutQStr != "TND") {
         OP_LOGE_FOR_INVALID_VALUE_WITH_REASON(context->GetNodeName(), "layout_q", layoutQStr.c_str(),
-                                              "The value of layout_q must be in BSND/BNSD/TND");
+                                              "The value of layout_q must be TND");
         return ge::GRAPH_FAILED;
     }
+    if (qShape->GetDimNum() != 3) {
+        OP_LOGE_FOR_INVALID_SHAPEDIM_WITH_REASON(context->GetNodeName(), "q",
+                                                 std::to_string(qShape->GetDimNum()).c_str(),
+                                                 "The shape dim of q must be 3 when layout_q is TND");
+        return ge::GRAPH_FAILED;
+    }
+    int64_t seqLenQ = qShape->GetDim(0);
+    int64_t numHeadsQ = qShape->GetDim(1);
 
     gert::Shape* attnOutShape = context->GetOutputShape(OUTPUT_IDX_ATTN_OUT);
     OP_CHECK_NULL_WITH_CONTEXT(context, attnOutShape);
 
-    if (layoutOutStr == "BSND") {
-        attnOutShape->SetDimNum(4);
-        attnOutShape->SetDim(0, batchSize);
-        attnOutShape->SetDim(1, seqLenQ);
-        attnOutShape->SetDim(2, numHeadsQ);
-        attnOutShape->SetDim(3, headDimV);
-    } else if (layoutOutStr == "BNSD") {
-        attnOutShape->SetDimNum(4);
-        attnOutShape->SetDim(0, batchSize);
-        attnOutShape->SetDim(1, numHeadsQ);
-        attnOutShape->SetDim(2, seqLenQ);
-        attnOutShape->SetDim(3, headDimV);
-    } else if (layoutOutStr == "TND") {
-        attnOutShape->SetDimNum(3);
-        attnOutShape->SetDim(0, seqLenQ);
-        attnOutShape->SetDim(1, numHeadsQ);
-        attnOutShape->SetDim(2, headDimV);
-    } else if (layoutOutStr == "NTD") {
-        attnOutShape->SetDimNum(3);
-        attnOutShape->SetDim(0, numHeadsQ);
-        attnOutShape->SetDim(1, seqLenQ);
-        attnOutShape->SetDim(2, headDimV);
-    } else {
+    if (layoutOutStr != "TND") {
         OP_LOGE_FOR_INVALID_VALUE_WITH_REASON(context->GetNodeName(), "layout_out", layoutOutStr.c_str(),
-                                              "The value of layout_out must be in BSND/BNSD/TND/NTD");
+                                              "The value of layout_out must be TND");
         return ge::GRAPH_FAILED;
     }
+    attnOutShape->SetDimNum(3);
+    attnOutShape->SetDim(0, seqLenQ);
+    attnOutShape->SetDim(1, numHeadsQ);
+    attnOutShape->SetDim(2, headDimV);
 
     gert::Shape* lseShape = context->GetOutputShape(OUTPUT_IDX_SOFTMAX_LSE);
     if (lseShape != nullptr) {
         if (returnSoftmaxLse) {
-            if (isTND) {
-                lseShape->SetDimNum(2);
-                lseShape->SetDim(0, numHeadsQ);
-                lseShape->SetDim(1, seqLenQ);
-            } else {
-                lseShape->SetDimNum(3);
-                lseShape->SetDim(0, batchSize);
-                lseShape->SetDim(1, numHeadsQ);
-                lseShape->SetDim(2, seqLenQ);
-            }
+            lseShape->SetDimNum(2);
+            lseShape->SetDim(0, numHeadsQ);
+            lseShape->SetDim(1, seqLenQ);
         } else {
             lseShape->SetDimNum(1);
             lseShape->SetDim(0, 0);

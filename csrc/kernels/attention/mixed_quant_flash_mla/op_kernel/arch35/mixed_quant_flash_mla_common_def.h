@@ -47,13 +47,7 @@
 
 // 与kernel侧LayOutTypeEnum（util.h）取值一致, kernel入口通过static_cast转换
 enum class QfmlaInferLayOutType {
-    None = 0,
-    LAYOUT_BSH = 1,
-    LAYOUT_SBH = 2,
-    LAYOUT_BNSD = 3,
-    LAYOUT_TND = 4,
-    LAYOUT_NTD_TND = 5,
-    LAYOUT_NTD = 6
+    LAYOUT_TND = 4
 };
 
 // inOutLayoutType → (输入layout, 输出layout)
@@ -63,32 +57,16 @@ static constexpr QfmlaInferLayOutType InOutLayoutTypeValue[1][2] = {
 
 // 与kernel侧S1TemplateType/S2TemplateType/DTemplateType（util_regbase.h）取值一致
 enum class QfmlaS1TemplateType {
-    Aligned16 = 16,
     Aligned64 = 64,
-    Aligned128 = 128,
-    Aligned256 = 256,
-    NotAligned,
 };
 
 enum class QfmlaS2TemplateType {
-    Aligned16 = 16,
-    Aligned32 = 32,
-    Aligned64 = 64,
     Aligned128 = 128,
-    Aligned256 = 256,
-    Aligned512 = 512,
-    NotAligned,
 };
 
 enum class QfmlaDTemplateType {
-    Aligned16 = 16,
-    Aligned32 = 32,
-    Aligned64 = 64,
-    Aligned128 = 128,
-    Aligned256 = 256,
     Aligned512 = 512,
     Aligned576 = 576,
-    NotAligned,
 };
 
 struct QfmlaConfigParams {

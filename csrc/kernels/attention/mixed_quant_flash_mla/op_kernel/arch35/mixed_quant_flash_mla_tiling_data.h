@@ -50,14 +50,6 @@ constexpr uint32_t QFMLA_FD_WORKSPACE_NUM_INDEX = 3;
 constexpr uint32_t QFMLA_FD_M_START_INDEX = 4;
 constexpr uint32_t QFMLA_FD_M_NUM_INDEX = 5;
 
-// MLA 输出layout
-enum QfmlaOutLayout : uint32_t {
-    QFMLA_LAYOUT_BSND = 0,
-    QFMLA_LAYOUT_BNSD = 1,
-    QFMLA_LAYOUT_TND = 2,
-    QFMLA_LAYOUT_NTD = 3,
-};
-
 // KV cache 非连续stride: 0表示未提供, kernel侧按shape推连续stride
 struct MixedQuantFlashMlaStridesParams {
     uint64_t bnStride = 0; // PA块间(batch维)步长
@@ -80,9 +72,7 @@ struct MixedQuantFlashMlaBaseParams {
     float scaleValue = 1.0f;
     uint8_t isSoftMaxLseEnable = 0;
     uint8_t isMetadataEnable = 0;
-    uint8_t l2CacheOffFlag = 0;
     uint32_t coreNum = 0;
-    uint32_t outputLayout = QFMLA_LAYOUT_BSND;
     MixedQuantFlashMlaStridesParams keyStrides; // k_cache非连续stride, V=K_nope复用
 };
 
@@ -93,7 +83,6 @@ struct MixedQuantFlashMlaAttenMaskParams {
 };
 
 struct MixedQuantFlashMlaPageAttentionParams {
-    uint8_t paLayoutType = 0; // 0: PA_BBND 1: PA_BNBD 2: PA_NZ
     uint32_t blockSize = 0;
     uint32_t maxBlockNumPerBatch = 0;
 };
@@ -110,10 +99,10 @@ struct MixedQuantFlashMlaEmptyTensorParams {
     uint64_t totalSoftMaxLseOutputSize = 0;
 };
 
-// A16C4 COMBINE_C4 行布局参数（quant_mode=2 专用; 追加于结构尾部, 不影响既有字段偏移）
+// A16C4 COMBINE_C4 行布局参数
 // 行布局(UINT8字节载体): [ckv FP4打包 256B | krope BF16 128B | E8M0 scale 16B] = 400B/token
 struct MixedQuantFlashMlaCombineC4Params {
-    uint32_t dTile = 0;         // 行字节宽度, 0表示非COMBINE布局(mode=1)
+    uint32_t dTile = 0;         // 行字节宽度(400)
     uint32_t kropeOffset = 0;   // krope 段行内字节偏移(256)
     uint32_t scaleOffset = 0;   // E8M0 scale 段行内字节偏移(384)
     uint32_t quantGroupSize = 0; // 沿head_dim量化分组(32)

@@ -30,34 +30,6 @@
 
 namespace AttentionCommon {
 
-// MLA输出layout（值域与FIA_LAYOUT一致，便于复用公共CopyOut逻辑）
-enum class QFMLA_LAYOUT : uint32_t {
-    BSH = 0,
-    BSND = 0,
-    BNSD = 1,
-    NZ = 2,
-    TND = 3,
-    NBSD = 4,
-    NTD = 5
-};
-
-// 输出layout（tiling下发值）→ kernel内部QFMLA_LAYOUT映射
-// tiling QfmlaOutLayout: BSND=0, BNSD=1, TND=2, NTD=3
-__aicore__ inline QFMLA_LAYOUT ConvertToQfmlaKernelLayout(uint32_t layoutOut)
-{
-    switch (layoutOut) {
-        case 1U: // BNSD
-            return QFMLA_LAYOUT::BNSD;
-        case 2U: // TND
-            return QFMLA_LAYOUT::TND;
-        case 3U: // NTD
-            return QFMLA_LAYOUT::NTD;
-        case 0U: // BSND
-        default:
-            return QFMLA_LAYOUT::BSND;
-    }
-}
-
 struct FDparamsX {
     uint32_t fdCoreEnable;
     uint32_t fdBN2Idx;
@@ -119,7 +91,6 @@ struct CommonConstInfo {
     uint32_t dSize;     // head_dim_qk = 576 (nope 512 + rope 64)
     uint32_t dSizeV;    // head_dim_v = 512
     uint32_t dSizeRope; // rope维度 = dSize - dSizeV = 64
-    uint32_t dBasicBlock;
     uint32_t gSize;  /* MLA下g轴承载Q头数: n1Size / n2Size */
     uint32_t n2Size; /* KV_N, MLA固定为1 */
     uint32_t realGSize;
@@ -132,8 +103,6 @@ struct CommonConstInfo {
 
     /* strides */
     StridesConstInfo keyStrides;
-    StridesConstInfo valueStrides;
-    StridesConstInfo kRopeStrides;
 
     /* mask */
     uint32_t sparseMode; // 0: NO_MASK 3: CAUSAL(RIGHT_DOWN_CAUSAL)
@@ -154,7 +123,6 @@ struct CommonConstInfo {
     uint32_t logSumExpSize;
 
     /* 输出shape */
-    QFMLA_LAYOUT outputLayout;
     bool needInitOutput;
 
     /* FlashDecode: metadata header统一标志, 所有核读取同一值, 决定是否走FD流程 */
@@ -165,7 +133,6 @@ struct CommonConstInfo {
 struct PAConstInfo {
     uint32_t blockSize;
     uint32_t maxBlockNumPerBatch;
-    uint32_t paLayoutType;
 };
 
 /* SoftmaxLse */
