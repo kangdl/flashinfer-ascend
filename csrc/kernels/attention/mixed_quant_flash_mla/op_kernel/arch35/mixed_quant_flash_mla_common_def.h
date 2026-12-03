@@ -26,29 +26,19 @@
 #endif
 
 // QuantMode（quant_mode属性/tiling key取值）
-// 1: Q/K均为FP8_E4M3全量化, Q per-token-head动态量化, K per-tensor静态量化
-#define QFMLA_MLA_FP8_E4M3_FULLQUANT 1
 // 2: A16C4伪量化, Q BF16不量化, KV COMBINE_C4(MXFP4 E2M1+E8M0, 沿head_dim per-block32),
 //    kernel内dequant到BF16后走bf16 cube, softmax FP32, P BF16
 #define QFMLA_MLA_A16C4_MXFP4_PERBLOCK32 2
 
-// InOutLayoutType: 输入layout固定TND, 输出layout由layout_out属性决定
-#define InOutLayoutType_TND_TND 0  // 输出TND
-#define InOutLayoutType_TND_BSND 1 // 输出BSND
-#define InOutLayoutType_TND_BNSD 2 // 输出BNSD
-#define InOutLayoutType_TND_NTD 3  // 输出NTD
+// InOutLayoutType: 输入/输出layout均固定TND
+#define InOutLayoutType_TND_TND 0
 
-// Config: 分块对齐（M=64（cube视角, SOuter=32*cvRatio）, S2Inner=256, D=576, DV=512）
-// 与FIA MLA实现及metadata分核mBaseSize=32*cvRatio=64保持一致
-#define Config_S1Aligned64_S2Aligned256_DAligned576_DVAligned512 0
-// A16C4: BF16操作数字节翻倍, S2Inner缩至128以适配L1预算（M=64, D=576, DV=512不变）
-#define Config_S1Aligned64_S2Aligned128_DAligned576_DVAligned512 1
+// Config: A16C4分块对齐（M=64（cube视角, SOuter=32*cvRatio）, D=576, DV=512）
+// BF16操作数字节翻倍, S2Inner取128以适配L1预算; 与metadata分核mBaseSize=32*cvRatio=64保持一致
+#define Config_S1Aligned64_S2Aligned128_DAligned576_DVAligned512 0
 
 // KvLayoutType
-#define KvLayoutType_PA_BBND 0
-#define KvLayoutType_PA_BNBD 1
-#define KvLayoutType_PA_NZ 2
-#define KvLayoutType_PA_COMBINE_C4 3 // A16C4 COMBINE字节载体行布局
+#define KvLayoutType_PA_COMBINE_C4 0 // A16C4 COMBINE字节载体行布局
 
 // 与QFA一致: 编译工具链解析ASCENDC_TPL_BOOL_DECL时通过extract_num提取数字,
 // 需将false/true宏替换为0/1, 否则模板tiling参数解析报"values is empty"
@@ -66,12 +56,9 @@ enum class QfmlaInferLayOutType {
     LAYOUT_NTD = 6
 };
 
-// inOutLayoutType → (输入layout, 输出layout), BSND输出与BSH模板等价
-static constexpr QfmlaInferLayOutType InOutLayoutTypeValue[4][2] = {
+// inOutLayoutType → (输入layout, 输出layout)
+static constexpr QfmlaInferLayOutType InOutLayoutTypeValue[1][2] = {
     {QfmlaInferLayOutType::LAYOUT_TND, QfmlaInferLayOutType::LAYOUT_TND},  // InOutLayoutType_TND_TND
-    {QfmlaInferLayOutType::LAYOUT_TND, QfmlaInferLayOutType::LAYOUT_BSH},  // InOutLayoutType_TND_BSND
-    {QfmlaInferLayOutType::LAYOUT_TND, QfmlaInferLayOutType::LAYOUT_BNSD}, // InOutLayoutType_TND_BNSD
-    {QfmlaInferLayOutType::LAYOUT_TND, QfmlaInferLayOutType::LAYOUT_NTD},  // InOutLayoutType_TND_NTD
 };
 
 // 与kernel侧S1TemplateType/S2TemplateType/DTemplateType（util_regbase.h）取值一致
@@ -113,8 +100,6 @@ struct QfmlaConfigParams {
 
 // config → 分块模板参数
 static constexpr QfmlaConfigParams ConfigValue[] = {
-    {QfmlaS1TemplateType::Aligned64, QfmlaS2TemplateType::Aligned256, QfmlaDTemplateType::Aligned576,
-     QfmlaDTemplateType::Aligned512},
     {QfmlaS1TemplateType::Aligned64, QfmlaS2TemplateType::Aligned128, QfmlaDTemplateType::Aligned576,
      QfmlaDTemplateType::Aligned512},
 };

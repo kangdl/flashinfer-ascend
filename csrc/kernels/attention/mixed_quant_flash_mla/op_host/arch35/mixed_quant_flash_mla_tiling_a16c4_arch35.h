@@ -12,7 +12,6 @@
  * \file mixed_quant_flash_mla_tiling_a16c4_arch35.h
  * \brief MixedQuantFlashMla arch35 tiling implementation (MLA_A16C4_MXFP4_PERBLOCK32)
  *        Q BF16 + KV COMBINE_C4(MXFP4 per-block32), dequant-to-BF16, S2Inner=128。
- *        独立于 FP8 TilingImpl, 不改动既有 FP8 路径。
  */
 #ifndef MIXED_QUANT_FLASH_MLA_TILING_IMPL_A16C4_H_
 #define MIXED_QUANT_FLASH_MLA_TILING_IMPL_A16C4_H_

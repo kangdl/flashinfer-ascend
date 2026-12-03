@@ -1,4 +1,4 @@
-"""Ascend C native declaration for mixed_quant_flash_mla (C4A16 + C8A8), A5/arch35."""
+"""Ascend C native declaration for mixed_quant_flash_mla (C4A16), A5/arch35."""
 
 from flashinfer.ascendc.definition import AscendCImplementation, BuildConfig, NativeBinding
 from flashinfer.jit.aclnn_contract import AttributeParameter
@@ -19,14 +19,14 @@ IMPLEMENTATIONS = AscendCImplementation.for_targets(
     default_target="Ascend950",
     support=Support(
         soc_models=("Ascend950",),
-        dtype=("bfloat16", "uint8", "float8_e4m3fn", "float32", "int32", "int8", "none"),
+        dtype=("bfloat16", "uint8", "float32", "int32", "int8", "none"),
         cases=tuple(CapabilityCase(
-            name=("a5_mla_c4a16" if mode == 2 else "a5_mla_c8a8") + ("_lse" if lse else "_no_lse"),
-            compute_dtypes=("bfloat16",) if mode == 2 else ("float8_e4m3fn",),
+            name="a5_mla_c4a16" + ("_lse" if lse else "_no_lse"),
+            compute_dtypes=("bfloat16",),
             accumulator_dtypes=("float32",), attention_variants=("mla",),
             kv_cache_types=("paged",), causal_values=(False, True),
             auxiliary_outputs=("softmax_lse",) if lse else (),
-        ) for mode in (2, 1) for lse in (False, True)),
+        ) for lse in (False, True)),
     ),
     build=BuildConfig(
         device="op_kernel/mixed_quant_flash_mla.cpp",
@@ -63,10 +63,9 @@ IMPLEMENTATIONS = AscendCImplementation.for_targets(
         )),
         dtype_signatures=(
             ("bfloat16", "uint8", "float32", "float32", "int32", "int32", "int32", "int32", "int8", "int32", "bfloat16", "float32"),
-            ("float8_e4m3fn", "float8_e4m3fn", "float32", "float32", "int32", "int32", "int32", "int32", "int8", "int32", "bfloat16", "float32"),
         ),
         attributes=(
-            AttributeParameter("quant_compute_mode", "int64", 2, 1, 2),
+            AttributeParameter("quant_compute_mode", "int64", 2, 2, 2),
             AttributeParameter("softmax_scale", "float64", -1.0, -3.4028234663852886e38, 3.4028234663852886e38),
             AttributeParameter("mask_mode", "int64", 0, 0, 3),
             AttributeParameter("max_seqlen_q", "int64", -1, -1, 1048576),

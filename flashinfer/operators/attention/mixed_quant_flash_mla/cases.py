@@ -1,7 +1,7 @@
 """Independent CPU oracle and deterministic acceptance inputs for mixed_quant_flash_mla.
 
-C4A16 (mode=2) golden decodes the PA_COMBINE_C4 400B row (ckv MXFP4 256B +
-krope BF16 128B + e8m0 16B) and runs fp64 attention; C8A8 (mode=1) decodes FP8.
+C4A16 golden decodes the PA_COMBINE_C4 400B row (ckv MXFP4 256B +
+krope BF16 128B + e8m0 16B) and runs fp64 attention.
 The oracle is global (whole-row) semantics; sectioned kernel alignment is covered
 by the csrc C4A16 precision suite, not this capability oracle.
 """
@@ -33,25 +33,13 @@ def _decode_combine(torch, k_cache, block_table, seqlens, block_size):
     return out
 
 
-def golden(torch, q, k_cache, *, block_table, cache_seqlens, quant_compute_mode=2,
+def golden(torch, q, k_cache, *, block_table, cache_seqlens,
            softmax_scale=None, mask_mode=0, return_softmax_lse=False,
-           q_descale=None, k_descale=None, block_size=128, layout_q="TND"):
+           block_size=128, layout_q="TND"):
     scale = softmax_scale if softmax_scale and softmax_scale > 0 else 1 / 576 ** 0.5
     seqlens = cache_seqlens.cpu().tolist()
-    if quant_compute_mode == 2:
-        kv = _decode_combine(torch, k_cache.cpu(), block_table.cpu(), seqlens, block_size)
-    else:
-        kv = []
-        kc = k_cache.cpu()
-        for b, klen in enumerate(seqlens):
-            rows = []
-            for i in range(klen):
-                row = kc[block_table[b, i // block_size], 0, i % block_size]
-                rows.append(row.to(torch.float32).double() * float(k_descale.reshape(-1)[0]))
-            kv.append(torch.stack(rows).to(torch.bfloat16) if rows else torch.zeros(0, 576, dtype=torch.bfloat16))
+    kv = _decode_combine(torch, k_cache.cpu(), block_table.cpu(), seqlens, block_size)
     q = q.cpu()
-    if quant_compute_mode == 1 and q_descale is not None:
-        q = q.double() * q_descale.cpu().double().unsqueeze(-1)
     heads = q.shape[-2]
     outputs, lses = [], []
     offset = 0
@@ -97,13 +85,13 @@ def _quant_mxfp4(torch, ckv):
     return packed, e8.to(torch.uint8).squeeze(-1)
 
 
-def make_metadata(torch, klen, mode, heads, aic_num, aiv_num):
+def make_metadata(torch, klen, heads, aic_num, aiv_num):
     """单 section 单核全覆盖、无 split-K 的调度 metadata（batch=1, KV_N=1, arch35）。
 
     kernel 按扁平 uint32 读: header(16) + FA[aic][16] + FD[aiv][16]，全部落在第 0 行。
     core0 的 bnEnd=B*KV_N=1、mEnd=s2End=0 表示独占整个迭代空间（bn 进位到 1 即停），
     无 head/tail split -> 结果直写 attn_out，不经 workspace/FD 规约，数学语义与全局
-    attention 一致。header[2]/[3] 为 mBase/s2Base（arch35: C4=64/128, FP8=64/256）。
+    attention 一致。header[2]/[3] 为 mBase/s2Base（arch35 C4A16: 64/128）。
     """
     stride = 16
     row = stride + 1 * 1 * (aic_num + aiv_num) * stride  # = checker requiredRowSize (B=1,KV_N=1)
@@ -112,7 +100,7 @@ def make_metadata(torch, klen, mode, heads, aic_num, aiv_num):
     h[0] = 1                          # sectionNum
     h[1] = 0                          # isFD=0: 无 FlashDecode
     h[2] = 64                         # mBaseSize
-    h[3] = 128 if mode == 2 else 256  # s2BaseSize: C4=128, FP8=256
+    h[3] = 128                        # s2BaseSize: C4A16=128
     h[4] = aic_num
     h[5] = aiv_num
     h[15] = 0                         # needInitOutput
@@ -122,7 +110,7 @@ def make_metadata(torch, klen, mode, heads, aic_num, aiv_num):
     return meta
 
 
-def sample(torch, torch_npu, *, heads=16, qlen=1, klen=129, mode=2, causal=True, lse=True,
+def sample(torch, torch_npu, *, heads=16, qlen=1, klen=129, causal=True, lse=True,
            block_size=128):
     rng = torch.Generator().manual_seed(20261201 + heads + klen)
     batch = 1
@@ -131,30 +119,13 @@ def sample(torch, torch_npu, *, heads=16, qlen=1, klen=129, mode=2, causal=True,
     krope = (torch.randn(batch, klen, 64, generator=rng) * 0.2).to(torch.bfloat16)
     nblocks = (klen + block_size - 1) // block_size + 1
     table = torch.arange(nblocks - 1, -1, -1, dtype=torch.int32).reshape(batch, nblocks)
-    if mode == 2:
-        fp4, e8 = _quant_mxfp4(torch, ckv)
-        cache = torch.zeros(nblocks, block_size, 1, 400, dtype=torch.uint8)
-        for i in range(klen):
-            b, off = i // block_size, i % block_size
-            cache[table[0, b], off, 0, :256] = fp4[0, i]
-            cache[table[0, b], off, 0, 256:384] = krope[0, i].view(torch.uint8)
-            cache[table[0, b], off, 0, 384:400] = e8[0, i]
-        k_cache = cache
-        qd = kd = None
-    else:
-        kfull = torch.cat([ckv, krope], dim=-1)
-        kmax = kfull.abs().max().clamp_min(1e-8)
-        ks = 448.0 / kmax
-        kq = (kfull.float() * ks).clamp(-448, 448).to(torch.float8_e4m3fn)
-        cache = torch.zeros(nblocks, 1, block_size, 576, dtype=torch.float8_e4m3fn)
-        for i in range(klen):
-            cache[table[0, i // block_size], 0, i % block_size] = kq[0, i]
-        k_cache = cache
-        qmax = q.abs().amax(dim=-1, keepdim=True).clamp_min(1e-8)
-        qs = 448.0 / qmax
-        q = (q.float() * qs).clamp(-448, 448).to(torch.float8_e4m3fn)
-        qd = (1.0 / qs).reshape(q.shape[0], heads).float()
-        kd = (1.0 / ks).reshape(1).float()
+    fp4, e8 = _quant_mxfp4(torch, ckv)
+    k_cache = torch.zeros(nblocks, block_size, 1, 400, dtype=torch.uint8)
+    for i in range(klen):
+        b, off = i // block_size, i % block_size
+        k_cache[table[0, b], off, 0, :256] = fp4[0, i]
+        k_cache[table[0, b], off, 0, 256:384] = krope[0, i].view(torch.uint8)
+        k_cache[table[0, b], off, 0, 384:400] = e8[0, i]
     scale = 1 / 576 ** 0.5
     seqlens = torch.tensor([klen], dtype=torch.int32)
     # TND (packed) 契约: 必须提供 cu_seqlens_q (B+1,) 累积偏移, 且 seqused_q 与
@@ -166,18 +137,16 @@ def sample(torch, torch_npu, *, heads=16, qlen=1, klen=129, mode=2, causal=True,
     def dev(t):
         return None if t is None else torch_npu.npu_format_cast(t.npu(), 2)
     props = torch_npu.npu.get_device_properties()
-    metadata = make_metadata(torch, klen, mode, heads, props.cube_core_num, props.vector_core_num)
-    options = dict(quant_compute_mode=mode, softmax_scale=scale,
+    metadata = make_metadata(torch, klen, heads, props.cube_core_num, props.vector_core_num)
+    options = dict(quant_compute_mode=2, softmax_scale=scale,
                    mask_mode=3 if causal else 0, return_softmax_lse=lse,
-                   layout_q="TND", layout_kv="PA_COMBINE_C4" if mode == 2 else "PA_BNBD",
+                   layout_q="TND", layout_kv="PA_COMBINE_C4",
                    layout_out="TND", backend="ascendc",
                    cu_seqlens_q=dev(cu_seqlens_q), max_seqlen_q=qlen,
-                   metadata=dev(metadata),
-                   q_descale=dev(qd), k_descale=dev(kd), attn_mask=dev(mask))
+                   metadata=dev(metadata), attn_mask=dev(mask))
     expected = golden(torch, q, k_cache, block_table=table, cache_seqlens=seqlens,
-                      quant_compute_mode=mode, softmax_scale=scale,
-                      mask_mode=options["mask_mode"], return_softmax_lse=lse,
-                      q_descale=qd, k_descale=kd, block_size=block_size)
+                      softmax_scale=scale, mask_mode=options["mask_mode"],
+                      return_softmax_lse=lse, block_size=block_size)
     args = (dev(q), dev(k_cache), dev(table), dev(seqlens))
     return args, options, expected
 
@@ -187,8 +156,6 @@ CASE_PARAMETERS = (
     dict(heads=64, klen=1024, causal=False),
     dict(heads=128, lse=False),
     dict(klen=127, heads=16),
-    dict(mode=1, heads=16, klen=129),
-    dict(mode=1, heads=64, klen=1024, lse=False),
 )
 # (atol, rtol) per output: attn BF16, lse FP32. C4A16 FP4 grid loss is format-inherent.
 TOLERANCES = ((0.0078125, 1e-4), (0.005, 2.5e-5))

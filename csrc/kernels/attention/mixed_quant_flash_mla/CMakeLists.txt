@@ -1,5 +1,5 @@
 # Author-owned options for the MLA C4A16 mixed_quant_flash_mla op package.
-# Migrated from gqa-c4a4-kernel2 @ mla-c4a16 (quant_mode=2 A16C4 + FP8 mode=1).
+# Migrated from gqa-c4a4-kernel2 @ mla-c4a16 (quant_mode=2 A16C4 only).
 # Source provenance: the flashinfer recipe build uses the hooks below.
 #
 # Capture the operator directory at include time: inside the hook functions

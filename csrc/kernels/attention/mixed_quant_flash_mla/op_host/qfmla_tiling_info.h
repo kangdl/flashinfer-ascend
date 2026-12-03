@@ -56,15 +56,11 @@ enum class QfmlaOutLayout : int64_t {
 
 // KV cache layout
 enum class QfmlaKvLayout : int64_t {
-    PA_BBND = 0,
-    PA_BNBD = 1,
-    PA_NZ = 2,
     PA_COMBINE_C4 = 3, // A16C4: UINT8 字节载体, (Bn, Bs, 1, 400), 行内 [ckv_fp4|krope_bf16|e8m0]
 };
 
 // MLA量化模式
 enum class QfmlaQuantMode : int64_t {
-    MLA_FP8_E4M3_FULLQUANT = 1,
     MLA_A16C4_MXFP4_PERBLOCK32 = 2, // Q BF16 + KV COMBINE_C4(MXFP4 per-block32 沿 head_dim), softmax FP32, P BF16
 };
 
@@ -142,13 +138,13 @@ struct QfmlaTilingInfo : public TilingInfo {
     int64_t attenMaskS2Size = 0;
 
     // Quant
-    QfmlaQuantMode quantMode = QfmlaQuantMode::MLA_FP8_E4M3_FULLQUANT;
+    QfmlaQuantMode quantMode = QfmlaQuantMode::MLA_A16C4_MXFP4_PERBLOCK32;
     float softmaxScale = -1.0f;
 
     // Layout
-    QfmlaLayout layoutQ = QfmlaLayout::BSND;
-    QfmlaOutLayout layoutOut = QfmlaOutLayout::BSND;
-    QfmlaKvLayout layoutKv = QfmlaKvLayout::PA_BNBD;
+    QfmlaLayout layoutQ = QfmlaLayout::TND;
+    QfmlaOutLayout layoutOut = QfmlaOutLayout::TND;
+    QfmlaKvLayout layoutKv = QfmlaKvLayout::PA_COMBINE_C4;
 
     // Strides (for non-contiguous k_cache check)
     const gert::Stride* keyStrides = nullptr;
@@ -164,8 +160,8 @@ struct QfmlaTilingInfo : public TilingInfo {
     bool emptyTensorFlag = false;
 
     // dtype
-    ge::DataType qType = ge::DT_FLOAT8_E4M3FN;
-    ge::DataType kvType = ge::DT_FLOAT8_E4M3FN;
+    ge::DataType qType = ge::DT_BF16;
+    ge::DataType kvType = ge::DT_UINT8;
     ge::DataType outType = ge::DT_BF16;
 };
 

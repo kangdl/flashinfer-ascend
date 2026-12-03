@@ -68,42 +68,6 @@ __aicore__ inline constexpr GmFormat GetQueryGmFormat()
     }
 }
 
-// MLA全量化: Q per-token-head descale, TND下为[T, N1]排布(TNG)
-template <LayOutTypeEnum LAYOUT, bool useDn = false, bool isPerTokenHead = false, bool isMlaFullQuant = false>
-__aicore__ inline constexpr GmFormat GetQueryScaleGmFormat()
-{
-    if constexpr (LAYOUT == LayOutTypeEnum::LAYOUT_BSH || LAYOUT == LayOutTypeEnum::LAYOUT_BNSD) {
-        return GmFormat::BNGSD;
-    } else if constexpr (LAYOUT == LayOutTypeEnum::LAYOUT_TND || LAYOUT == LayOutTypeEnum::LAYOUT_NTD) {
-        if constexpr (isMlaFullQuant) {
-            return GmFormat::TNG;
-        }
-        if constexpr (isPerTokenHead) {
-            return GmFormat::NGT;
-        }
-        if constexpr (!useDn) {
-            return GmFormat::NTGD;
-        } else {
-            return GmFormat::TNGD;
-        }
-    } else {
-        return GmFormat::TNGD;
-    }
-}
-
-// MLA KV: PA布局固定。新接口KvLayoutType编码: 0=PA_BBND 1=PA_BNBD 2=PA_NZ
-template <LayOutTypeEnum LAYOUT, uint8_t kvLayoutType = 0, bool isPa = false>
-__aicore__ inline constexpr GmFormat GetKVGmFormat()
-{
-    if constexpr (kvLayoutType == 0) { // PA_BBND
-        return GmFormat::PA_BnBsND;
-    } else if constexpr (kvLayoutType == 1) { // PA_BNBD
-        return GmFormat::PA_BnNBsD;
-    } else { // PA_NZ
-        return GmFormat::PA_NZ;
-    }
-}
-
 template <LayOutTypeEnum LAYOUT>
 __aicore__ inline constexpr UbFormat GetOutUbFormat()
 {

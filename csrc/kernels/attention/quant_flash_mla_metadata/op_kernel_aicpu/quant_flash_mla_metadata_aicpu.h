@@ -65,7 +65,7 @@ private:
     int32_t numHeadsKv_ = 1;
     int32_t headDimQk_ = 576;
     int32_t headDimV_ = 512;
-    int32_t quantMode_ = 1;
+    int32_t quantMode_ = 2;
     int32_t maskMode_ = 0;
     std::string layoutQ_ = "TND";
     std::string socVersion_ = "";

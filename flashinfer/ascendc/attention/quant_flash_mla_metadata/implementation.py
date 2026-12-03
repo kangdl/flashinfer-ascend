@@ -1,4 +1,4 @@
-"""Ascend950 AOT implementation of the MLA C4A16/C8A8 AICPU metadata operator."""
+"""Ascend950 AOT implementation of the MLA C4A16 AICPU metadata operator."""
 
 from flashinfer.ascendc.definition import AscendCImplementation, BuildConfig, NativeBinding
 from flashinfer.jit.aclnn_contract import AttributeParameter
@@ -23,7 +23,7 @@ IMPLEMENTATION = AscendCImplementation(
         attributes=(
             AttributeParameter("num_heads_q", "int64", 16, 1, 128),
             AttributeParameter("num_heads_kv", "int64", 1, 1, 1),
-            AttributeParameter("quant_mode", "int64", 2, 1, 2),
+            AttributeParameter("quant_mode", "int64", 2, 2, 2),
             AttributeParameter("max_seqlen_q", "int64", -1, -1, 16),
             AttributeParameter("max_seqlen_kv", "int64", -1, -1),
             AttributeParameter("head_dim_qk", "int64", 576, 576, 576),

@@ -131,13 +131,13 @@ private:
     int64_t attenMaskS2Size_ = 0;
 
     // quant
-    QfmlaQuantMode quantMode_ = QfmlaQuantMode::MLA_FP8_E4M3_FULLQUANT;
+    QfmlaQuantMode quantMode_ = QfmlaQuantMode::MLA_A16C4_MXFP4_PERBLOCK32;
     float softmaxScale_ = -1.0f;
 
     // layout
-    QfmlaLayout layoutQ_ = QfmlaLayout::BSND;
-    QfmlaOutLayout layoutOut_ = QfmlaOutLayout::BSND;
-    QfmlaKvLayout layoutKv_ = QfmlaKvLayout::PA_BNBD;
+    QfmlaLayout layoutQ_ = QfmlaLayout::TND;
+    QfmlaOutLayout layoutOut_ = QfmlaOutLayout::TND;
+    QfmlaKvLayout layoutKv_ = QfmlaKvLayout::PA_COMBINE_C4;
 
     // strides (for non-contiguous k_cache check)
     const gert::Stride* keyStrides_ = nullptr;
@@ -149,8 +149,8 @@ private:
     bool emptyTensorFlag_ = false;
 
     // dtype
-    ge::DataType qType_ = ge::DT_FLOAT8_E4M3FN;
-    ge::DataType kvType_ = ge::DT_FLOAT8_E4M3FN;
+    ge::DataType qType_ = ge::DT_BF16;
+    ge::DataType kvType_ = ge::DT_UINT8;
     ge::DataType outType_ = ge::DT_BF16;
 };
 

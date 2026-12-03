@@ -47,9 +47,6 @@ private:
     ge::graphStatus CheckQueryShape(const QfmlaTilingInfo& qfmlaInfo);
     // --- Feature: attn_out shape 维度值校验 ---
     ge::graphStatus CheckAttnOutShape(const QfmlaTilingInfo& qfmlaInfo);
-
-    // --- MultiPara: q/k_cache dtype 一致性 ---
-    ge::graphStatus CheckDtypeConsistency(const QfmlaTilingInfo& qfmlaInfo);
 };
 
 } // namespace mixed_quant_flash_mla

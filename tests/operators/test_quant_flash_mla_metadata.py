@@ -1,4 +1,4 @@
-"""Check the schedule exchanged by the two MLA AOT packages (C4A16 / C8A8)."""
+"""Check the schedule exchanged by the two MLA AOT packages (C4A16)."""
 
 import pytest
 
@@ -26,18 +26,18 @@ def test_metadata_fake_uses_fixed_capacity_and_accepts_out():
                 cache_seqlens, 16, cu_seqlens_q, out=bad, **options)
 
 
-@pytest.mark.parametrize("mode,klen,heads", [(2, 129, 16), (1, 129, 16)])
+@pytest.mark.parametrize("klen,heads", [(129, 16)])
 @pytest.mark.real_compile
 @pytest.mark.requires_soc("Ascend950")
-def test_split_packages_exchange_mla_metadata(npu_runtime, aot_runtime, mode, klen, heads):
+def test_split_packages_exchange_mla_metadata(npu_runtime, aot_runtime, klen, heads):
     torch, torch_npu = npu_runtime
     ensure_registered()
-    args, options, expected = sample(torch, torch_npu, heads=heads, klen=klen, mode=mode)
+    args, options, expected = sample(torch, torch_npu, heads=heads, klen=klen)
     device = args[0].device
     schedule = flashinfer.quant_flash_mla_metadata(
         args[3], heads, options["cu_seqlens_q"],
         seqused_q=torch.tensor([1], dtype=torch.int32, device=device),
-        quant_mode=mode, max_seqlen_q=1, max_seqlen_kv=klen,
+        quant_mode=2, max_seqlen_q=1, max_seqlen_kv=klen,
         mask_mode=options["mask_mode"], backend="ascendc",
     )
     assert schedule.shape[0] == 2 and int(schedule[0, 0]) > 0

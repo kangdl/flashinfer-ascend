@@ -1,4 +1,4 @@
-"""Adapt public mixed_quant_flash_mla arguments to the native two-mode ABI."""
+"""Adapt public mixed_quant_flash_mla arguments to the native C4A16 ABI."""
 
 from dataclasses import dataclass, replace
 
@@ -8,7 +8,6 @@ from flashinfer.jit.tensor_adapter import package_tensor_runner
 def admission(recipe, signature):
     from flashinfer.ascendc._runtime import native_admission
     attrs = dict(signature.specializations)
-    mode = int(attrs.get("attribute.quant_compute_mode", "2"))
     enabled = attrs.get("attribute.return_softmax_lse") == "True"
     if not enabled and signature.shapes[-1] != (0,):
         return ("disabled softmax_lse must have shape (0,)",)

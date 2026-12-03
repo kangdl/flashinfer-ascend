@@ -1,4 +1,4 @@
-"""Reviewed scope of the MLA C4A16/C8A8 AICPU schedule operator."""
+"""Reviewed scope of the MLA C4A16 AICPU schedule operator."""
 
 from flashinfer.runtime import CapabilitySpec, InputSignature
 from tests.inventory import ReviewedKernel

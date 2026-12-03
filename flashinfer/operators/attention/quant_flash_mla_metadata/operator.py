@@ -1,4 +1,4 @@
-"""Public contract for the MLA C4A16/C8A8 FA/FD schedule producer (AICPU).
+"""Public contract for the MLA C4A16 FA/FD schedule producer (AICPU).
 
 The schedule is a flat int32 record stream: header(16) followed by
 ``sectionNum * (aicCoreNum + aivCoreNum)`` records of 16 elements each. MLA shares
@@ -37,8 +37,8 @@ def infer(arguments, layouts):
     mask_mode = arguments["mask_mode"]
     layout_q = arguments["layout_q"]
 
-    if quant_mode not in (1, 2):
-        raise ValueError("quant_mode must be 1 (C8A8) or 2 (C4A16)")
+    if quant_mode != 2:
+        raise ValueError("quant_mode must be 2 (C4A16)")
     if num_heads_kv != 1:
         raise ValueError("num_heads_kv must be 1 in the MLA scenario")
     if num_heads_q not in HEAD_NUM_Q:
@@ -97,5 +97,5 @@ OPERATOR = OperatorDefinition(
     ),
     output_names=("metadata",),
     infer=infer,
-    description="Generate an Ascend950 MLA C4A16/C8A8 FA/FD schedule with the AICPU.",
+    description="Generate an Ascend950 MLA C4A16 FA/FD schedule with the AICPU.",
 )

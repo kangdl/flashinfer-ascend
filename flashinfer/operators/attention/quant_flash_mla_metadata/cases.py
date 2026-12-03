@@ -14,13 +14,13 @@ MAX_ASCEND950_CORES = 108
 METADATA_ALIGNMENT = 4096
 
 
-def _bases(mode, aic, aiv):
-    """Mirror the kernel's fixed MLA split: SOuter=32*cvRatio, SInner=128/256."""
-    return 32 * (aiv // aic), (128 if mode == 2 else 256)
+def _bases(aic, aiv):
+    """Mirror the kernel's fixed MLA C4A16 split: SOuter=32*cvRatio, SInner=128."""
+    return 32 * (aiv // aic), 128
 
 
-def golden(torch, *, heads, kv_lengths, q_lengths, mode, mask_mode, aic, aiv):
-    m_base, s2_base = _bases(mode, aic, aiv)
+def golden(torch, *, heads, kv_lengths, q_lengths, mask_mode, aic, aiv):
+    m_base, s2_base = _bases(aic, aiv)
     batch = len(kv_lengths)
     used = q_lengths
     m_blocks = [(used[b] * heads + m_base - 1) // m_base for b in range(batch)]
@@ -46,12 +46,12 @@ def golden(torch, *, heads, kv_lengths, q_lengths, mode, mask_mode, aic, aiv):
     return metadata
 
 
-def sample(torch, torch_npu, *, heads=16, klen=127, mode=2, causal=False):
+def sample(torch, torch_npu, *, heads=16, klen=127, causal=False):
     device = torch.device("npu", torch.npu.current_device())
     props = torch.npu.get_device_properties(device.index)
     q_lengths, kv_lengths = (1,), (klen,)
     expected = golden(
-        torch, heads=heads, kv_lengths=kv_lengths, q_lengths=q_lengths, mode=mode,
+        torch, heads=heads, kv_lengths=kv_lengths, q_lengths=q_lengths,
         mask_mode=3 if causal else 0,
         aic=props.cube_core_num, aiv=props.vector_core_num,
     )
@@ -60,7 +60,7 @@ def sample(torch, torch_npu, *, heads=16, klen=127, mode=2, causal=False):
         heads,
         torch.tensor((0, *accumulate(q_lengths)), dtype=torch.int32, device=device),
     )
-    options = dict(quant_mode=mode, max_seqlen_q=1, max_seqlen_kv=klen,
+    options = dict(quant_mode=2, max_seqlen_q=1, max_seqlen_kv=klen,
                    mask_mode=3 if causal else 0)
     return args, options, expected
 
@@ -82,7 +82,5 @@ CASE_PARAMETERS = (
     dict(heads=64, klen=128),
     dict(heads=16, klen=1, causal=True),
     dict(heads=64, klen=127, causal=True),
-    dict(mode=1, heads=16, klen=256),
-    dict(mode=1, heads=64, klen=129, causal=True),
 )
 TOLERANCES = ((0, 0),)

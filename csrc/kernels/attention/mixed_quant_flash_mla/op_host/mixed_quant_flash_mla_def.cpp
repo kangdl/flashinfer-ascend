@@ -10,11 +10,11 @@
 
 /*!
  * \file mixed_quant_flash_mla_def.cpp
- * \brief MixedQuantFlashMla算子定义（MLA全量化KV-cache推理）
- *        Q: per-token-head动态量化(fp8_e4m3)，K(KV cache): per-tensor静态量化。
- *        flashinfer 集成注册 fp8_e4m3 与 bf16/uint8(C4A16) 两组 dtype；hifloat8 源码分支保留但未注册。
+ * \brief MixedQuantFlashMla算子定义（MLA A16C4 伪量化 KV-cache 推理）
+ *        Q: BF16 不量化；K(KV cache): UINT8 字节载体, 行内 [ckv_fp4|krope_bf16|e8m0 scale]。
+ *        flashinfer 集成仅注册 bf16/uint8(C4A16) 一组 dtype。
  *        KV共享（无独立v_cache），输出attn_out为BF16。
- *        layout_q支持BSND/BNSD/TND，layout_kv支持PA_BBND/PA_BNBD/PA_NZ，layout_out支持BSND/BNSD/TND/NTD。
+ *        layout_q/layout_out 仅 TND，layout_kv 仅 PA_COMBINE_C4。
  */
 
 #include "register/op_def_registry.h"
@@ -32,7 +32,6 @@
 #include "checkers/qfmla_quant_checker.cpp"
 #include "checkers/qfmla_seq_len_checker.cpp"
 #include "checkers/qfmla_softmax_lse_checker.cpp"
-#include "arch35/mixed_quant_flash_mla_tiling_arch35.cpp"
 #include "arch35/mixed_quant_flash_mla_tiling_a16c4_arch35.cpp"
 #include "mixed_quant_flash_mla_tiling.cpp"
 #include "mixed_quant_flash_mla_infershape.cpp"
@@ -46,24 +45,24 @@ public:
     {
         this->Input("q")
             .ParamType(REQUIRED)
-            .DataType({ge::DT_FLOAT8_E4M3FN, ge::DT_BF16})
+            .DataTypeList({ge::DT_BF16})
             .FormatList({ge::FORMAT_ND})
             .AutoContiguous();
         this->Input("k_cache")
             .ParamType(REQUIRED)
-            .DataType({ge::DT_FLOAT8_E4M3FN, ge::DT_UINT8})
+            .DataTypeList({ge::DT_UINT8})
             .FormatList({ge::FORMAT_ND})
             .IgnoreContiguous();
-        // q_descale/k_descale: mode=1(FP8全量化)必选; mode=2(A16C4)必须为空(scale内联COMBINE行)。
-        // IR 层注册为 OPTIONAL, 必选性由 tiling parser/QuantChecker 按 quant_mode 分支校验。
+        // q_descale/k_descale: A16C4 必须为空(scale内联COMBINE行)。
+        // IR 层注册为 OPTIONAL, 判空由 QuantChecker 校验。
         this->Input("q_descale")
             .ParamType(OPTIONAL)
-            .DataType({ge::DT_FLOAT, ge::DT_FLOAT})
+            .DataTypeList({ge::DT_FLOAT})
             .FormatList({ge::FORMAT_ND})
             .AutoContiguous();
         this->Input("k_descale")
             .ParamType(OPTIONAL)
-            .DataType({ge::DT_FLOAT, ge::DT_FLOAT})
+            .DataTypeList({ge::DT_FLOAT})
             .FormatList({ge::FORMAT_ND})
             .AutoContiguous();
         this->Input("block_table")
@@ -98,7 +97,7 @@ public:
             .AutoContiguous();
         this->Output("attn_out")
             .ParamType(REQUIRED)
-            .DataType({ge::DT_BF16, ge::DT_BF16})
+            .DataTypeList({ge::DT_BF16})
             .FormatList({ge::FORMAT_ND})
             .AutoContiguous();
         this->Output("softmax_lse")
@@ -112,9 +111,9 @@ public:
         this->Attr("max_seqlen_q").AttrType(OPTIONAL).Int(-1);
         this->Attr("max_seqlen_kv").AttrType(OPTIONAL).Int(-1);
         this->Attr("head_dim_v").AttrType(OPTIONAL).Int(512);
-        this->Attr("layout_q").AttrType(OPTIONAL).String("BSND");
-        this->Attr("layout_kv").AttrType(OPTIONAL).String("PA_BNBD");
-        this->Attr("layout_out").AttrType(OPTIONAL).String("BSND");
+        this->Attr("layout_q").AttrType(OPTIONAL).String("TND");
+        this->Attr("layout_kv").AttrType(OPTIONAL).String("PA_COMBINE_C4");
+        this->Attr("layout_out").AttrType(OPTIONAL).String("TND");
         this->Attr("return_softmax_lse").AttrType(OPTIONAL).Bool(false);
 
         OpAICoreConfig aicore_config_95;

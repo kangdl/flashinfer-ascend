@@ -34,13 +34,6 @@ public:
 private:
     // --- SinglePara ---
     ge::graphStatus CheckSingleParaQuantMode(const QfmlaTilingInfo& qfmlaInfo);
-    ge::graphStatus CheckSingleParaQDescale(const QfmlaTilingInfo& qfmlaInfo);
-    ge::graphStatus CheckSingleParaKDescale(const QfmlaTilingInfo& qfmlaInfo);
-
-    // --- MultiPara: q_descale shape 与 layout_q 匹配 ---
-    ge::graphStatus CheckQDescaleShape(const QfmlaTilingInfo& qfmlaInfo);
-    // --- MultiPara: k_descale shape 校验 (1,) ---
-    ge::graphStatus CheckKDescaleShape(const QfmlaTilingInfo& qfmlaInfo);
 };
 
 } // namespace mixed_quant_flash_mla

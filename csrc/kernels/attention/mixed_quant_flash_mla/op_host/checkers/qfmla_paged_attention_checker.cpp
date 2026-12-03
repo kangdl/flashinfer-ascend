@@ -131,7 +131,7 @@ ge::graphStatus PagedAttentionChecker::CheckSinglePara(const QfmlaTilingInfo& qf
 
 // ============================================================================
 // Feature — k_cache 非连续 Tensor 支持校验
-// 规则: PA_BBND 仅 0 轴可非连续; PA_BNBD/PA_NZ 仅 0、1 轴可非连续
+// 规则: PA_COMBINE_C4 仅 0 轴可非连续
 // ============================================================================
 
 ge::graphStatus PagedAttentionChecker::CheckNonContiguousSupport(const QfmlaTilingInfo& qfmlaInfo)
@@ -146,17 +146,9 @@ ge::graphStatus PagedAttentionChecker::CheckNonContiguousSupport(const QfmlaTili
     if (CheckTensorContiguous(kCacheShape->GetStorageShape(), qfmlaInfo.keyStrides, dimIndex) == ge::GRAPH_SUCCESS) {
         return ge::GRAPH_SUCCESS;
     }
-    // PA_BBND/PA_COMBINE_C4 仅 0 轴可非连续, PA_BNBD/PA_NZ 仅 0、1 轴可非连续
-    const bool isBbnd = (qfmlaInfo.layoutKv == QfmlaKvLayout::PA_BBND ||
-                         qfmlaInfo.layoutKv == QfmlaKvLayout::PA_COMBINE_C4);
-    const int32_t maxNonContiguousAxis = isBbnd ? 0 : 1;
-    if (dimIndex > maxNonContiguousAxis) {
-        const char* layoutName = (qfmlaInfo.layoutKv == QfmlaKvLayout::PA_COMBINE_C4) ? "PA_COMBINE_C4" :
-                                 isBbnd                                       ? "PA_BBND (BnBsH)" :
-                                 (qfmlaInfo.layoutKv == QfmlaKvLayout::PA_NZ) ? "PA_NZ" :
-                                                                                "PA_BNBD (BnNBsD)";
-        const std::string reason = "k_cache layout is " + std::string(layoutName) + ", only axis 0" +
-                                   (isBbnd ? "" : " and axis 1") + " can be non-contiguous, but axis " +
+    // PA_COMBINE_C4 仅 0 轴可非连续
+    if (dimIndex > 0) {
+        const std::string reason = "k_cache layout is PA_COMBINE_C4, only axis 0 can be non-contiguous, but axis " +
                                    std::to_string(dimIndex) + " is non-contiguous";
         OP_LOGE_FOR_INVALID_VALUE_WITH_REASON(opName, K_CACHE_NAME, std::to_string(dimIndex).c_str(), reason.c_str());
         return ge::GRAPH_FAILED;
