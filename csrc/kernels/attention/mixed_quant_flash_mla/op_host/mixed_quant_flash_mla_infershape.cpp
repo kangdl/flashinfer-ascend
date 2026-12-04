@@ -15,7 +15,7 @@
 
 #include <graph/utils/type_utils.h>
 #include <register/op_impl_registry.h>
-#include "log/log.h"
+#include "op_common/log/log.h"
 
 using namespace ge;
 

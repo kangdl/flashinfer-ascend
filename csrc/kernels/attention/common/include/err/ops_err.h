@@ -16,7 +16,7 @@
 #ifndef Transformer_COMMON_OPS_ERR_H
 #define Transformer_COMMON_OPS_ERR_H
 
-#include "log/log.h"
+#include "op_common/log/log.h"
 
 constexpr int32_t OP_TRANSFORMER_MODULE_ID = 63;
 

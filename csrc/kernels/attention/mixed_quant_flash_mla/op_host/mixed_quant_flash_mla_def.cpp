@@ -19,20 +19,8 @@
 
 #include "register/op_def_registry.h"
 
-// Unity-build host translation unit (flashinfer op_package convention, see
-// mla_prolog_def.cpp): pull the tiling/parser/checker/infershape implementations
-// into cust_optiling alongside the OpDef registration.
-#include "qfmla_tiling_info_parser.cpp"
-#include "checkers/qfmla_base_checker.cpp"
-#include "checkers/qfmla_checker.cpp"
-#include "checkers/qfmla_common_checker.cpp"
-#include "checkers/qfmla_mask_checker.cpp"
-#include "checkers/qfmla_metadata_checker.cpp"
-#include "checkers/qfmla_paged_attention_checker.cpp"
-#include "checkers/qfmla_quant_checker.cpp"
-#include "checkers/qfmla_seq_len_checker.cpp"
-#include "checkers/qfmla_softmax_lse_checker.cpp"
-#include "arch35/mixed_quant_flash_mla_tiling_a16c4_arch35.cpp"
+// Single host translation unit: the parser/checker/tiling implementations are
+// inlined in mixed_quant_flash_mla_tiling.cpp; infershape is kept separate.
 #include "mixed_quant_flash_mla_tiling.cpp"
 #include "mixed_quant_flash_mla_infershape.cpp"
 

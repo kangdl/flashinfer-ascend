@@ -19,8 +19,8 @@
 #include <exe_graph/runtime/tiling_context.h>
 #include <graph/utils/type_utils.h>
 #include "tiling/platform/platform_ascendc.h"
-#include "log/log.h"
-#include "op_host/util/op_const_def.h"
+#include "op_common/log/log.h"
+#include "op_common/op_host/util/op_const_def.h"
 
 #ifdef ASCENDC_OP_TEST
 #define ASCENDC_EXTERN_C extern "C"

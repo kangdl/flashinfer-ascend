@@ -19,7 +19,7 @@
 namespace optiling {
 
 // metadata内存布局: header(16个uint32) + FA区(sectionNum*36*16) + FD区(sectionNum*72*16)
-// 与 quant_flash_mla_metadata 算子写入布局一致
+// 与 mixed_quant_flash_mla_metadata 算子写入布局一致
 constexpr uint32_t QFMLA_FA_METADATA_SIZE = 16;
 constexpr uint32_t QFMLA_FD_METADATA_SIZE = 16;
 constexpr uint32_t QFMLA_METADATA_HEADER_SIZE = 16; // uint32个数

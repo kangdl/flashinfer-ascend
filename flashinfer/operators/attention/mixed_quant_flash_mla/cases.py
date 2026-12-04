@@ -2,8 +2,7 @@
 
 C4A16 golden decodes the PA_COMBINE_C4 400B row (ckv MXFP4 256B +
 krope BF16 128B + e8m0 16B) and runs fp64 attention.
-The oracle is global (whole-row) semantics; sectioned kernel alignment is covered
-by the csrc C4A16 precision suite, not this capability oracle.
+The oracle checks global whole-row semantics on deterministic capability samples.
 """
 
 _E2M1 = (0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0,

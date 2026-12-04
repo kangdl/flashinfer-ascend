@@ -19,9 +19,9 @@
 #include <string>
 #include <memory>
 #include "exe_graph/runtime/tiling_context.h"
-#include "op_host/tiling_base.h"
-#include "log/log.h"
-#include "op_host/util/op_const_def.h"
+#include "tiling_base.h"
+#include "op_common/log/log.h"
+#include "op_common/op_host/util/op_const_def.h"
 
 namespace Ops {
 namespace Transformer {

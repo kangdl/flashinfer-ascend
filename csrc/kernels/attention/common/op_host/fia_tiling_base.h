@@ -21,7 +21,7 @@
 #include <exe_graph/runtime/tiling_context.h>
 #include <graph/utils/type_utils.h>
 #include <tiling/platform/platform_ascendc.h>
-#include "err/ops_err.h"
+#include "../include/err/ops_err.h"
 #include "platform/soc_spec.h"
 #include "fia_tiling_schedule_recorder.h"
 
